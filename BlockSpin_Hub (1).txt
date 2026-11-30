@@ -1,0 +1,362 @@
+-- ==========================================
+-- Block Spin Ultimate Hub (WindUI)
+-- ==========================================
+
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+-- إنشاء النافذة الرئيسية
+local Window = WindUI:CreateWindow({
+    Title = "Block Spin Hub",
+    Icon = "shield",
+    Author = "Pro Auto Farm",
+    Folder = "BlockSpinConfig",
+    Size = UDim2.fromOffset(620, 500),
+    Transparent = true,
+    Theme = "Dark"
+})
+
+-- إنشاء التبويبات
+local MainTab = Window:Tab({ Title = "الرئيسية (Dashboard)", Icon = "layout-dashboard" })
+local VehicleTab = Window:Tab({ Title = "المركبات (Vehicles)", Icon = "car" })
+local BankTab = Window:Tab({ Title = "البنك والصراف (ATM)", Icon = "landmark" })
+local FishingTab = Window:Tab({ Title = "الصيد (Fishing)", Icon = "fish" })
+local JobsTab = Window:Tab({ Title = "الوظائف (Jobs)", Icon = "briefcase" })
+
+-- متغيرات التحكم والحالة
+local Config = {
+    VehicleSpeed = 60,
+    AutoBank = false,
+    AutoFish = false,
+    AutoMop = false,
+    AutoGrocery = false,
+    AutoSteak = false
+}
+
+-- ==========================================
+-- الدوال المساعدة (المركبات، المستويات، والتنقل)
+-- ==========================================
+
+-- 1. دالة النزول الآمن من السيارة أو السيكل قبل الانتقال للعمل
+local function SafeExitVehicle()
+    local char = LocalPlayer.Character
+    if not char then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Sit then
+        hum.Sit = false
+        hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        task.wait(0.25)
+    end
+end
+
+-- 2. دالة قراءة مستوى مهارة اللاعب تلقائياً (البنك أو الصيد)
+local function GetSkillLevel(skillName)
+    local statsFolder = LocalPlayer:FindFirstChild("leaderstats") 
+        or LocalPlayer:FindFirstChild("Data") 
+        or LocalPlayer:FindFirstChild("Skills")
+        or LocalPlayer:FindFirstChild("Stats")
+        
+    if statsFolder then
+        for _, item in ipairs(statsFolder:GetDescendants()) do
+            if (item:IsA("IntValue") or item:IsA("NumberValue")) and string.find(string.lower(item.Name), string.lower(skillName)) then
+                return item.Value
+            end
+        end
+    end
+    return 1
+end
+
+-- 3. دالة تحديد أداة الاختراق حسب مستوى البنك
+local function GetBestHackTool(level)
+    if level >= 90 then
+        return "أداة الاختراق الكمومي (x20)", "Quantum Hack Tool"
+    elseif level >= 50 then
+        return "أداة الاختراق النهائية (x10)", "Ultimate Hack Tool"
+    elseif level >= 12 then
+        return "أداة الاختراق الاحترافية (x5)", "Pro Hack Tool"
+    else
+        return "أداة الاختراق الأساسية", "Basic Hack Tool"
+    end
+end
+
+-- 4. دالة تحديد منطقة الصيد والعدة حسب مستوى الصيد
+local function GetBestFishingSetup(level)
+    local zoneName = "البحيرة الصغيرة (مستوى 1)"
+    if level >= 70 then
+        zoneName = "أرصفة الصيد خلف وكالة السيارات (مستوى 70)"
+    elseif level >= 40 then
+        zoneName = "رصيف الصيد الكبير - جسر الشاطئ (مستوى 40)"
+    elseif level >= 10 then
+        zoneName = "بحيرة الغنائم (مستوى 10)"
+    end
+
+    local rod = "قضيب عادي"
+    if level >= 60 then rod = "عصا الصيد النهائية"
+    elseif level >= 35 then rod = "قضيب صيد متقدم"
+    elseif level >= 20 then rod = "عصا صيد احترافية" end
+
+    local bait = "طعم ورمتيك العادي"
+    if level >= 45 then bait = "طعم براونتك الرائع"
+    elseif level >= 30 then bait = "طعم براونتك برو"
+    elseif level >= 25 then bait = "طعم براونتك العادي"
+    elseif level >= 15 then bait = "طعم ورمتيك الرائع"
+    elseif level >= 8 then bait = "طعم ورمتيك برو" end
+
+    return zoneName, rod, bait
+end
+
+-- 5. دالة البحث التلقائي عن الصرافات في الخريطة
+local function FindAvailableATM()
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+
+    local closestATM = nil
+    local shortestDist = math.huge
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("Model") and (string.find(string.upper(obj.Name), "ATM") or string.find(string.lower(obj.Name), "bank")) then
+            local prompt = obj:FindFirstChildWhichIsA("ProximityPrompt", true)
+            local primary = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+            if prompt and prompt.Enabled and primary then
+                local dist = (root.Position - primary.Position).Magnitude
+                if dist < shortestDist then
+                    shortestDist = dist
+                    closestATM = obj
+                end
+            end
+        end
+    end
+    return closestATM
+end
+
+-- ==========================================
+-- تبويب الرئيسية (Dashboard)
+-- ==========================================
+local StatusCard = MainTab:Paragraph({
+    Title = "لوحة المراقبة الحية (Live Status)",
+    Desc = "الحالة: في وضع الاستعداد\nالمهمة الحالية: لا يوجد"
+})
+
+-- ==========================================
+-- تبويب المركبات (السيارة والسيكل)
+-- ==========================================
+VehicleTab:Slider({
+    Title = "سرعة السيارة والسيكل (Vehicle Speed)",
+    Desc = "تحديد السرعة القصوى للمركبة من 10 إلى 120",
+    Step = 1,
+    Value = {
+        Min = 10,
+        Max = 120,
+        Default = 60,
+    },
+    Callback = function(value)
+        Config.VehicleSpeed = value
+    end
+})
+
+RunService.Heartbeat:Connect(function()
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Sit and hum.SeatPart and hum.SeatPart:IsA("VehicleSeat") then
+        hum.SeatPart.MaxSpeed = Config.VehicleSpeed
+    end
+end)
+
+-- ==========================================
+-- تبويب البنك والصراف (Auto ATM / Bank)
+-- ==========================================
+BankTab:Toggle({
+    Title = "تفريم وتهكير الصرافات تلقائياً",
+    Desc = "يفحص لفل البنك تلقائياً، يختار أعلى أداة، ويبحث عن أقرب صراف",
+    Value = false,
+    Callback = function(state)
+        Config.AutoBank = state
+        if state then
+            task.spawn(function()
+                while Config.AutoBank do
+                    local bankLvl = GetSkillLevel("Hack")
+                    local toolAr, toolEn = GetBestHackTool(bankLvl)
+                    
+                    local targetATM = FindAvailableATM()
+                    if targetATM then
+                        local part = targetATM.PrimaryPart or targetATM:FindFirstChildWhichIsA("BasePart")
+                        local prompt = targetATM:FindFirstChildWhichIsA("ProximityPrompt", true)
+                        
+                        StatusCard:SetDesc(string.format(
+                            "الحالة: جاري تهكير الصراف\nلفل البنك: %d | الأداة: %s",
+                            bankLvl, toolAr
+                        ))
+                        
+                        SafeExitVehicle()
+                        if part and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                            LocalPlayer.Character.HumanoidRootPart.CFrame = part.CFrame * CFrame.new(0, 0, 3)
+                            task.wait(0.3)
+                            if prompt and fireproximityprompt then
+                                fireproximityprompt(prompt)
+                            end
+                        end
+                    else
+                        StatusCard:SetDesc(string.format(
+                            "الحالة: جاري البحث عن صراف متاح...\nلفل البنك: %d | الأداة: %s",
+                            bankLvl, toolAr
+                        ))
+                    end
+                    task.wait(1.5)
+                end
+                StatusCard:SetDesc("الحالة: متوقف (Idle)")
+            end)
+        end
+    end
+})
+
+-- ==========================================
+-- تبويب الصيد (Auto Fishing)
+-- ==========================================
+FishingTab:Toggle({
+    Title = "تشغيل الصيد التلقائي الذكي (Auto Fish)",
+    Desc = "يفحص لفل الصيد تلقائياً وينقلك لأفضل منطقة ويجهز أعلى سنارة وطعم",
+    Value = false,
+    Callback = function(state)
+        Config.AutoFish = state
+        if state then
+            task.spawn(function()
+                while Config.AutoFish do
+                    local fishLvl = GetSkillLevel("Fish")
+                    local zone, rod, bait = GetBestFishingSetup(fishLvl)
+                    
+                    StatusCard:SetDesc(string.format(
+                        "الحالة: جاري الصيد التلقائي\nلفل الصيد: %d | المنطقة: %s\nالعدة: %s + %s",
+                        fishLvl, zone, rod, bait
+                    ))
+                    
+                    SafeExitVehicle()
+                    
+                    for _, obj in ipairs(workspace:GetDescendants()) do
+                        if obj:IsA("BasePart") and (string.find(string.lower(obj.Name), "fish") or string.find(string.lower(obj.Name), "pier") or string.find(string.lower(obj.Name), "pond")) then
+                            if (fishLvl >= 70 and string.find(string.lower(obj.Name), "70"))
+                            or (fishLvl >= 40 and fishLvl < 70 and string.find(string.lower(obj.Name), "40"))
+                            or (fishLvl >= 10 and fishLvl < 40 and string.find(string.lower(obj.Name), "10"))
+                            or (fishLvl < 10) then
+                                LocalPlayer.Character.HumanoidRootPart.CFrame = obj.CFrame * CFrame.new(0, 3, 0)
+                                break
+                            end
+                        end
+                    end
+                    
+                    task.wait(2)
+                end
+                StatusCard:SetDesc("الحالة: متوقف (Idle)")
+            end)
+        end
+    end
+})
+
+-- ==========================================
+-- تبويب الوظائف (Jobs)
+-- ==========================================
+
+-- 1. تمسيح برجر رايزر
+JobsTab:Toggle({
+    Title = "تمسيح برجر رايزر (Burger Riser Janitor)",
+    Desc = "ينتقل تلقائياً للبقع وينظفها بالممسحة",
+    Value = false,
+    Callback = function(state)
+        Config.AutoMop = state
+        if state then
+            task.spawn(function()
+                while Config.AutoMop do
+                    StatusCard:SetDesc("الحالة: وظيفة التمسيح في برجر رايزر")
+                    SafeExitVehicle()
+                    
+                    for _, spill in ipairs(workspace:GetDescendants()) do
+                        if not Config.AutoMop then break end
+                        if spill:IsA("BasePart") and (string.find(string.lower(spill.Name), "spill") or string.find(string.lower(spill.Name), "mess") or string.find(string.lower(spill.Name), "dirt")) then
+                            local prompt = spill:FindFirstChildWhichIsA("ProximityPrompt", true)
+                            if prompt and prompt.Enabled then
+                                LocalPlayer.Character.HumanoidRootPart.CFrame = spill.CFrame * CFrame.new(0, 3, 0)
+                                task.wait(0.2)
+                                if fireproximityprompt then fireproximityprompt(prompt) end
+                                task.wait(0.5)
+                            end
+                        end
+                    end
+                    task.wait(1)
+                end
+                StatusCard:SetDesc("الحالة: متوقف (Idle)")
+            end)
+        end
+    end
+})
+
+-- 2. كراتين البقالة
+JobsTab:Toggle({
+    Title = "كراتين البقالة (Grocery Stocker)",
+    Desc = "يأخذ الكراتين ويرتبها على الرفوف تلقائياً",
+    Value = false,
+    Callback = function(state)
+        Config.AutoGrocery = state
+        if state then
+            task.spawn(function()
+                while Config.AutoGrocery do
+                    StatusCard:SetDesc("الحالة: وظيفة ترتيب كراتين البقالة")
+                    SafeExitVehicle()
+                    
+                    for _, box in ipairs(workspace:GetDescendants()) do
+                        if not Config.AutoGrocery then break end
+                        if (box:IsA("BasePart") or box:IsA("Model")) and (string.find(string.lower(box.Name), "box") or string.find(string.lower(box.Name), "crate") or string.find(string.lower(box.Name), "shelf")) then
+                            local part = box:IsA("Model") and (box.PrimaryPart or box:FindFirstChildWhichIsA("BasePart")) or box
+                            local prompt = box:FindFirstChildWhichIsA("ProximityPrompt", true)
+                            if part and prompt and prompt.Enabled then
+                                LocalPlayer.Character.HumanoidRootPart.CFrame = part.CFrame * CFrame.new(0, 2, 2)
+                                task.wait(0.2)
+                                if fireproximityprompt then fireproximityprompt(prompt) end
+                                task.wait(0.5)
+                            end
+                        end
+                    end
+                    task.wait(1)
+                end
+                StatusCard:SetDesc("الحالة: متوقف (Idle)")
+            end)
+        end
+    end
+})
+
+-- 3. طبخ الستيك
+JobsTab:Toggle({
+    Title = "طبخ الستيك (Steakhouse Cook)",
+    Desc = "يطبخ ويرفع الستيك من الشواية تلقائياً",
+    Value = false,
+    Callback = function(state)
+        Config.AutoSteak = state
+        if state then
+            task.spawn(function()
+                while Config.AutoSteak do
+                    StatusCard:SetDesc("الحالة: وظيفة طبخ الستيك")
+                    SafeExitVehicle()
+                    
+                    for _, grill in ipairs(workspace:GetDescendants()) do
+                        if not Config.AutoSteak then break end
+                        if (grill:IsA("BasePart") or grill:IsA("Model")) and (string.find(string.lower(grill.Name), "grill") or string.find(string.lower(grill.Name), "steak") or string.find(string.lower(grill.Name), "stove")) then
+                            local part = grill:IsA("Model") and (grill.PrimaryPart or grill:FindFirstChildWhichIsA("BasePart")) or grill
+                            local prompt = grill:FindFirstChildWhichIsA("ProximityPrompt", true)
+                            if part and prompt and prompt.Enabled then
+                                LocalPlayer.Character.HumanoidRootPart.CFrame = part.CFrame * CFrame.new(0, 2, 2)
+                                task.wait(0.2)
+                                if fireproximityprompt then fireproximityprompt(prompt) end
+                                task.wait(0.5)
+                            end
+                        end
+                    end
+                    task.wait(1)
+                end
+                StatusCard:SetDesc("الحالة: متوقف (Idle)")
+            end)
+        end
+    end
+})
