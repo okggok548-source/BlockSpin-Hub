@@ -1,0 +1,1223 @@
+-- =========================================================================
+-- Block Spin | Automated Fishing & Progression Hub (WindUI)
+-- =========================================================================
+
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local GuiService = game:GetService("GuiService")
+local PathfindingService = game:GetService("PathfindingService")
+local LocalPlayer = Players.LocalPlayer
+
+-- =========================================================================
+-- إعدادات اللعبة والمسارات القابلة للتخصيص
+-- =========================================================================
+local GameConfig = {
+    StepDelay = 2, -- فاصل زمني ثابت (ثانيتان) بين كل خطوة وأخرى
+    HardwareShopName = "JACK'S HARDWARE STORE",
+    BikeShopName = "Urban Cycles and Skateboards",
+    -- إحداثيات السجادة السوداء أمام كاونتر Jack's Hardware Store (يمكن تحديثها عبر زر نسخ الإحداثيات في اللوحة)
+    HardwareCounterSpot = nil,
+    -- حد الإيداع في البنك (إذا تجاوز الكاش 200 دولار يودع الفائض في أقرب بنك)
+    BankDepositThreshold = 200,
+    -- أسماء Remotes إن أردت ربطها مباشرة (اختياري؛ النظام يستخدم نقر الماوس الفعلي افتراضياً)
+    SpawnCarRemoteName = "",
+    BuyRodRemoteName = "",
+    BuyBaitRemoteName = ""
+}
+
+-- =========================================================================
+-- حالة النظام ولوحة Dashboard
+-- =========================================================================
+local State = {
+    MasterFarm = false,
+    AutoFish = false,
+    VehicleMode = "Car",      -- "Car" أو "Bike"
+    VehicleSpeed = 60,        -- من 10 إلى 120
+    BaitPurchaseAmount = 12,  -- من 10 إلى 15
+    Status = "Idle",
+    CurrentAction = "Waiting...",
+    ActivityLog = "",
+    FishCaught = 0,
+    CurrentBaitLeft = 0,
+    LastFishingLevel = 1,
+    LastRod = "Regular Fishing Rod",
+    LastBait = "Wormtec Regular",
+    LastZone = "Small Pond (Lvl 1)",
+    Deaths = 0,
+    PendingRodUpgradeOnRespawn = false,
+    IsBusy = false
+}
+
+-- =========================================================================
+-- إنشاء نافذة WindUI
+-- =========================================================================
+local Window = WindUI:CreateWindow({
+    Title = "Block Spin",
+    Icon = "fish",
+    Author = "Block Spin Fishing Hub",
+    Folder = "BlockSpinFishingHub",
+    Size = UDim2.fromOffset(660, 520),
+    Transparent = true,
+    Theme = "Dark"
+})
+
+local DashboardTab = Window:Tab({ Title = "Dashboard", Icon = "layout-dashboard" })
+local FishingTab = Window:Tab({ Title = "Fishing", Icon = "fish" })
+local GeneralTab = Window:Tab({ Title = "General", Icon = "sliders" })
+local SettingsTab = Window:Tab({ Title = "Settings", Icon = "settings" })
+
+local StatusCard
+local FishingStatsCard
+local GearCard
+local CurrentCard
+
+local function RefreshDashboard()
+    if StatusCard then
+        StatusCard:SetDesc(string.format(
+            "• Status: %s\n• Vehicle Mode: %s (Speed: %d)\n• Deaths: %d",
+            State.Status,
+            State.VehicleMode,
+            State.VehicleSpeed,
+            State.Deaths
+        ))
+    end
+
+    if FishingStatsCard then
+        FishingStatsCard:SetDesc(string.format(
+            "• Fishing Level: %d\n• Fish Caught: %d\n• Bait Left: %d (Order Qty: %d)",
+            State.LastFishingLevel,
+            State.FishCaught,
+            State.CurrentBaitLeft,
+            State.BaitPurchaseAmount
+        ))
+    end
+
+    if GearCard then
+        GearCard:SetDesc(string.format(
+            "• Zone: %s\n• Rod: %s\n• Bait: %s",
+            State.LastZone,
+            State.LastRod,
+            State.LastBait
+        ))
+    end
+
+    if CurrentCard then
+        local extra = State.ActivityLog ~= "" and ("\n" .. State.ActivityLog) or ""
+        CurrentCard:SetDesc(State.CurrentAction .. extra)
+    end
+end
+
+local function SetActivity(statusText, actionText, logText)
+    State.Status = statusText or State.Status
+    State.CurrentAction = actionText or State.CurrentAction
+    if logText ~= nil then
+        State.ActivityLog = logText
+    end
+    RefreshDashboard()
+end
+
+-- =========================================================================
+-- دوال التوقيت ونقر الماوس الفعلي (VirtualInputManager)
+-- =========================================================================
+local function StepWait(customDelay)
+    task.wait(customDelay or GameConfig.StepDelay)
+end
+
+local function MouseClickAt(x, y)
+    pcall(function()
+        VirtualInputManager:SendMouseMoveEvent(x, y, game)
+        task.wait(0.03)
+        VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 0)
+        task.wait(0.05)
+        VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 0)
+    end)
+end
+
+local function MouseClickScreenCenter()
+    local cam = workspace.CurrentCamera
+    if cam then
+        local vp = cam.ViewportSize
+        MouseClickAt(vp.X * 0.5, vp.Y * 0.5)
+    end
+end
+
+local function MouseClickGuiObject(guiObj)
+    if not guiObj or not guiObj:IsA("GuiObject") then return false end
+    local inset = GuiService:GetGuiInset()
+    local pos = guiObj.AbsolutePosition
+    local size = guiObj.AbsoluteSize
+    local centerX = pos.X + (size.X * 0.5)
+    local centerY = pos.Y + (size.Y * 0.5) + inset.Y
+    MouseClickAt(centerX, centerY)
+    return true
+end
+
+local function MouseScrollDownAt(guiObj, steps)
+    if not guiObj or not guiObj:IsA("GuiObject") then return end
+    local inset = GuiService:GetGuiInset()
+    local cx = guiObj.AbsolutePosition.X + (guiObj.AbsoluteSize.X * 0.5)
+    local cy = guiObj.AbsolutePosition.Y + (guiObj.AbsoluteSize.Y * 0.5) + inset.Y
+    for _ = 1, (steps or 3) do
+        pcall(function()
+            VirtualInputManager:SendMouseWheelEvent(cx, cy, false, game)
+        end)
+        task.wait(0.15)
+    end
+end
+
+-- =========================================================================
+-- دوال الحركة الآمنة بدون انتقال فوري مفاجئ (لتفادي الارتداد والحظر)
+-- =========================================================================
+local function GetRoot()
+    local char = LocalPlayer.Character
+    return char and char:FindFirstChild("HumanoidRootPart"), char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function SafeExitVehicle()
+    local _, hum = GetRoot()
+    if hum and hum.Sit then
+        hum.Sit = false
+        hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        StepWait()
+    end
+end
+
+local function DriveVehicleSmoothlyTo(targetPos)
+    local root, hum = GetRoot()
+    if not root or not hum then return false end
+
+    local seat = hum.SeatPart
+    local vehicleModel = seat and seat:FindFirstAncestorOfClass("Model")
+    if not vehicleModel or not vehicleModel.PrimaryPart then
+        return false
+    end
+
+    local speed = math.clamp(State.VehicleSpeed, 10, 120)
+    local maxTime = 35
+    local startTime = tick()
+
+    while tick() - startTime < maxTime do
+        if not State.AutoFish then break end
+        local currentPos = vehicleModel.PrimaryPart.Position
+        local flatTarget = Vector3.new(targetPos.X, currentPos.Y, targetPos.Z)
+        local dist = (flatTarget - currentPos).Magnitude
+        if dist <= 12 then
+            break
+        end
+
+        local dt = RunService.Heartbeat:Wait()
+        local dir = (flatTarget - currentPos).Unit
+        local step = math.min(dist, speed * dt)
+        local nextPos = currentPos + dir * step
+        vehicleModel:SetPrimaryPartCFrame(CFrame.lookAt(nextPos, nextPos + dir))
+    end
+
+    return true
+end
+
+local function WalkSmoothlyTo(targetPos)
+    local root, hum = GetRoot()
+    if not root or not hum then return end
+
+    local path = PathfindingService:CreatePath({
+        AgentRadius = 2,
+        AgentHeight = 5,
+        AgentCanJump = true
+    })
+
+    local ok = pcall(function()
+        path:ComputeAsync(root.Position, targetPos)
+    end)
+
+    if ok and path.Status == Enum.PathStatus.Success then
+        for _, wp in ipairs(path:GetWaypoints()) do
+            if not State.AutoFish then return end
+            if wp.Action == Enum.PathWaypointAction.Jump then
+                hum.Jump = true
+            end
+            hum:MoveTo(wp.Position)
+            hum.MoveToFinished:Wait(3)
+        end
+    else
+        hum:MoveTo(targetPos)
+        hum.MoveToFinished:Wait(5)
+    end
+end
+
+local function MoveSafelyToPosition(targetPos)
+    local root, hum = GetRoot()
+    if not root or not hum then return end
+
+    if hum.Sit and hum.SeatPart then
+        DriveVehicleSmoothlyTo(targetPos)
+        SafeExitVehicle()
+    end
+
+    WalkSmoothlyTo(targetPos)
+    StepWait()
+end
+
+-- =========================================================================
+-- نظام المركبات (السيارة / السيكل + شراء سيكل من Urban Cycles)
+-- =========================================================================
+local function FindPartByKeywords(keywords)
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("BasePart") or obj:IsA("Model") then
+            local n = string.lower(obj.Name)
+            for _, kw in ipairs(keywords) do
+                if string.find(n, string.lower(kw)) then
+                    if obj:IsA("Model") then
+                        return obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+                    else
+                        return obj
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function FindGuiButtonByKeywords(keywords, requireGreen)
+    local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    if not playerGui then return nil end
+
+    for _, obj in ipairs(playerGui:GetDescendants()) do
+        if obj:IsA("GuiButton") and obj.Visible then
+            local combined = string.lower(obj.Name)
+            if obj:IsA("TextButton") then
+                combined = combined .. " " .. string.lower(obj.Text)
+            end
+            for _, child in ipairs(obj:GetDescendants()) do
+                if child:IsA("TextLabel") then
+                    combined = combined .. " " .. string.lower(child.Text)
+                end
+            end
+
+            local matched = false
+            for _, kw in ipairs(keywords) do
+                if string.find(combined, string.lower(kw)) then
+                    matched = true
+                    break
+                end
+            end
+
+            if matched then
+                if requireGreen then
+                    local c = obj.BackgroundColor3
+                    if c.G > c.R and c.G > 0.35 then
+                        return obj
+                    end
+                else
+                    return obj
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function PlayerHasBike()
+    local containers = {
+        LocalPlayer:FindFirstChild("Backpack"),
+        LocalPlayer.Character,
+        LocalPlayer:FindFirstChild("Data"),
+        LocalPlayer:FindFirstChild("Vehicles"),
+        LocalPlayer:FindFirstChild("Inventory")
+    }
+    for _, container in ipairs(containers) do
+        if container then
+            for _, item in ipairs(container:GetDescendants()) do
+                local n = string.lower(item.Name)
+                if string.find(n, "bike") or string.find(n, "cycle") or string.find(n, "bmx") then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function PlayerHasCar()
+    local containers = {
+        LocalPlayer:FindFirstChild("Data"),
+        LocalPlayer:FindFirstChild("Vehicles"),
+        LocalPlayer:FindFirstChild("Garage"),
+        LocalPlayer:FindFirstChild("Inventory")
+    }
+    for _, container in ipairs(containers) do
+        if container then
+            for _, item in ipairs(container:GetDescendants()) do
+                local n = string.lower(item.Name)
+                if string.find(n, "car") or string.find(n, "vehicle") or string.find(n, "mustang") then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function TrySpawnOwnedVehicle(preferBike)
+    local keys = preferBike and { "bike", "cycle", "spawn" } or { "car", "garage", "vehicle", "spawn" }
+    local btn = FindGuiButtonByKeywords(keys, false)
+    if btn then
+        MouseClickGuiObject(btn)
+        StepWait()
+        local spawnConfirm = FindGuiButtonByKeywords({ "spawn", "equip", "drive" }, false)
+        if spawnConfirm then
+            MouseClickGuiObject(spawnConfirm)
+            StepWait()
+        end
+    end
+end
+
+local function RespawnCharacter()
+    SetActivity("Respawning", "Respawning character after bike purchase...")
+    StepWait()
+    local _, hum = GetRoot()
+    if hum then
+        hum.Health = 0
+    end
+    LocalPlayer.CharacterAdded:Wait()
+    StepWait()
+end
+
+-- شراء سيكل من Urban Cycles and Skateboards: الدائرة الحمراء -> Basic ($1,100) -> Buy -> إعادة الحياة
+local function BuyBikeAndRespawn()
+    SetActivity("Buying Bike", "Going to Urban Cycles and Skateboards...")
+    SafeExitVehicle()
+    StepWait()
+
+    local shopCircle = FindPartByKeywords({ "urban", "cycle", "bike", "red", "circle", "case" })
+    if shopCircle then
+        MoveSafelyToPosition(shopCircle.Position)
+    end
+    StepWait()
+
+    SetActivity("Buying Bike", "Clicking Basic ($1,100) with mouse...")
+    local basicBtn = FindGuiButtonByKeywords({ "basic", "1,100", "1100" }, false)
+    if basicBtn then
+        MouseClickGuiObject(basicBtn)
+    end
+    StepWait()
+
+    SetActivity("Buying Bike", "Clicking Buy with mouse...")
+    local buyBtn = FindGuiButtonByKeywords({ "buy" }, true) or FindGuiButtonByKeywords({ "buy" }, false)
+    if buyBtn then
+        MouseClickGuiObject(buyBtn)
+    end
+    StepWait()
+
+    RespawnCharacter()
+end
+
+local function PrepareVehicle()
+    if State.VehicleMode == "Bike" then
+        -- وضع السيكل: لا يستخدم السيارة أبداً حتى لو يملكها اللاعب
+        if not PlayerHasBike() then
+            BuyBikeAndRespawn()
+        end
+        TrySpawnOwnedVehicle(true)
+        return "Bike"
+    else
+        -- وضع السيارة: يفرم بالسيارة إن وُجدت، وإلا بالسيكل، وإلا يشتري سيكل ويعيد الحياة
+        if PlayerHasCar() then
+            TrySpawnOwnedVehicle(false)
+            return "Car"
+        elseif PlayerHasBike() then
+            TrySpawnOwnedVehicle(true)
+            return "Bike"
+        else
+            BuyBikeAndRespawn()
+            TrySpawnOwnedVehicle(true)
+            return "Bike"
+        end
+    end
+end
+
+-- =========================================================================
+-- نظام الصيد، المستويات، التخلص من السنارات القديمة، وشريط المؤشر الأخضر
+-- =========================================================================
+local RodHierarchy = {
+    { Name = "Regular Fishing Rod", MinLevel = 1, Keywords = { "regular fishing rod" } },
+    { Name = "Pro Fishing Rod", MinLevel = 20, Keywords = { "pro fishing rod" } },
+    { Name = "Advanced Fishing Rod", MinLevel = 35, Keywords = { "advanced fishing rod" } },
+    { Name = "Ultimate Fishing Rod", MinLevel = 60, Keywords = { "ultimate fishing rod" } }
+}
+
+local BaitHierarchy = {
+    { Name = "Wormtec Regular", MinLevel = 1, Keywords = { "wormtec regular" } },
+    { Name = "Wormtec Pro", MinLevel = 8, Keywords = { "wormtec pro" } },
+    { Name = "Wormtec Ultimate", MinLevel = 15, Keywords = { "wormtec ultimate" } },
+    { Name = "Prawntec Regular", MinLevel = 25, Keywords = { "prawntec regular" } },
+    { Name = "Prawntec Pro", MinLevel = 30, Keywords = { "prawntec pro" } },
+    { Name = "Prawntec Ultimate", MinLevel = 45, Keywords = { "prawntec ultimate" } }
+}
+
+local function GetFishingLevel()
+    local folders = {
+        LocalPlayer:FindFirstChild("leaderstats"),
+        LocalPlayer:FindFirstChild("Data"),
+        LocalPlayer:FindFirstChild("Skills"),
+        LocalPlayer:FindFirstChild("Stats")
+    }
+    for _, folder in ipairs(folders) do
+        if folder then
+            for _, v in ipairs(folder:GetDescendants()) do
+                if (v:IsA("IntValue") or v:IsA("NumberValue")) and string.find(string.lower(v.Name), "fish") then
+                    return math.max(1, v.Value)
+                end
+            end
+        end
+    end
+    return 1
+end
+
+local function GetBestRodForLevel(level)
+    local chosen = RodHierarchy[1]
+    for _, entry in ipairs(RodHierarchy) do
+        if level >= entry.MinLevel then
+            chosen = entry
+        end
+    end
+    return chosen
+end
+
+local function GetBestBaitForLevel(level)
+    local chosen = BaitHierarchy[1]
+    for _, entry in ipairs(BaitHierarchy) do
+        if level >= entry.MinLevel then
+            chosen = entry
+        end
+    end
+    return chosen
+end
+
+local function GetBestZoneForLevel(level)
+    if level >= 70 then
+        return "Docks Behind Car Dealership (Lvl 70)", { "70", "dock", "pier", "dealership", "fish" }
+    elseif level >= 40 then
+        return "Big Beach Bridge Pier (Lvl 40)", { "40", "beach", "bridge", "pier", "fish" }
+    elseif level >= 10 then
+        return "Loot Lake (Lvl 10)", { "10", "loot", "lake", "fish" }
+    else
+        return "Small Pond (Lvl 1)", { "pond", "small", "lake", "fish" }
+    end
+end
+
+-- التخلص المستمر من السنارات القديمة إذا حصل اللاعب على سنارة أحدث
+local function DropOutdatedRods(currentBestRodName)
+    local bestLower = string.lower(currentBestRodName)
+    local hasBest = false
+
+    local containers = { LocalPlayer.Character, LocalPlayer:FindFirstChild("Backpack") }
+    for _, container in ipairs(containers) do
+        if container then
+            for _, item in ipairs(container:GetChildren()) do
+                if item:IsA("Tool") and string.find(string.lower(item.Name), bestLower) then
+                    hasBest = true
+                    break
+                end
+            end
+        end
+    end
+
+    if not hasBest then return end
+
+    for _, container in ipairs(containers) do
+        if container then
+            for _, item in ipairs(container:GetChildren()) do
+                if item:IsA("Tool") then
+                    local lowerName = string.lower(item.Name)
+                    if string.find(lowerName, "rod") and not string.find(lowerName, bestLower) then
+                        -- تجهيز السنارة القديمة ثم رميها (Backspace) حتى لا تبقى في الحقيبة
+                        if item.Parent ~= LocalPlayer.Character and LocalPlayer.Character then
+                            item.Parent = LocalPlayer.Character
+                            task.wait(0.1)
+                        end
+                        pcall(function()
+                            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Backspace, false, game)
+                            task.wait(0.05)
+                            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Backspace, false, game)
+                        end)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- مراقبة مستمرة للحقيبة والشخصية لرمي أي سنارة قديمة تُلتقط مجدداً
+task.spawn(function()
+    while task.wait(0.6) do
+        if State.AutoFish then
+            local bestRod = GetBestRodForLevel(GetFishingLevel())
+            DropOutdatedRods(bestRod.Name)
+        end
+    end
+end)
+
+-- البحث عن زر الشراء الأخضر داخل بطاقة عنصر محدد في Jack's Hardware Store (وتجاهل LOCKED)
+local function FindShopItemBuyButton(itemKeywords)
+    local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    if not playerGui then return nil end
+
+    for _, frame in ipairs(playerGui:GetDescendants()) do
+        if frame:IsA("Frame") or frame:IsA("ImageLabel") then
+            local textBlob = ""
+            for _, lbl in ipairs(frame:GetDescendants()) do
+                if lbl:IsA("TextLabel") or lbl:IsA("TextButton") then
+                    textBlob = textBlob .. " " .. string.lower(lbl.Text)
+                end
+            end
+
+            local matchesItem = false
+            for _, kw in ipairs(itemKeywords) do
+                if string.find(textBlob, string.lower(kw)) then
+                    matchesItem = true
+                    break
+                end
+            end
+
+            if matchesItem then
+                -- إذا كان العنصر مقفلاً (LOCKED) نتجاهله فوراً
+                if string.find(textBlob, "locked") then
+                    return nil
+                end
+
+                for _, btn in ipairs(frame:GetDescendants()) do
+                    if btn:IsA("GuiButton") and btn.Visible then
+                        local c = btn.BackgroundColor3
+                        if c.G > c.R and c.G > 0.35 then
+                            return btn
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- التوجه إلى Jack's Hardware Store والوقوف على السجادة السوداء وفتح تبويب السنارة
+local function GoToJacksHardwareAndOpenFishingTab()
+    SetActivity("Shopping", "Heading to JACK'S HARDWARE STORE...")
+    StepWait()
+
+    if GameConfig.HardwareCounterSpot then
+        MoveSafelyToPosition(GameConfig.HardwareCounterSpot.Position)
+    else
+        local counterPart = FindPartByKeywords({ "jack", "hardware", "carpet", "mat", "counter", "tackle" })
+        if counterPart then
+            MoveSafelyToPosition(counterPart.Position)
+        end
+    end
+    StepWait()
+
+    -- التفاعل مع البائع لفتح نافذة المتجر إذا لم تفتح تلقائياً
+    local shopHeader = FindGuiButtonByKeywords({ "jack's hardware", "hardware store" }, false)
+    if not shopHeader then
+        local jackObj = FindPartByKeywords({ "jack", "hardware", "counter" })
+        local prompt = jackObj and jackObj:FindFirstChildWhichIsA("ProximityPrompt", true)
+        if prompt and fireproximityprompt then
+            fireproximityprompt(prompt)
+            StepWait()
+        end
+    end
+
+    -- النقر بالماوس على أيقونة السنارة في الشريط الجانبي الأيسر للمتجر
+    SetActivity("Shopping", "Clicking Fishing Rod tab in Jack's Hardware Store...")
+    local rodTabBtn = FindGuiButtonByKeywords({ "rod", "fish" }, false)
+    if rodTabBtn then
+        MouseClickGuiObject(rodTabBtn)
+    end
+    StepWait()
+end
+
+
+-- =========================================================================
+-- نظام البنك (إيداع الفائض فوق 200$ وسحب تكلفة السنارة والطعم قبل الشراء)
+-- =========================================================================
+local RodPrices = {
+    ["Regular Fishing Rod"] = 100,
+    ["Pro Fishing Rod"] = 500,
+    ["Advanced Fishing Rod"] = 1500,
+    ["Ultimate Fishing Rod"] = 5000
+}
+
+local BaitPrices = {
+    ["Wormtec Regular"] = 20,
+    ["Wormtec Pro"] = 60,
+    ["Wormtec Ultimate"] = 150,
+    ["Prawntec Regular"] = 250,
+    ["Prawntec Pro"] = 500,
+    ["Prawntec Ultimate"] = 1000
+}
+
+local function ParseCurrencyNumber(raw)
+    local cleaned = string.gsub(tostring(raw or ""), "[^%d%.%-]", "")
+    return tonumber(cleaned)
+end
+
+local function GetCashAmount()
+    local containers = {
+        LocalPlayer:FindFirstChild("leaderstats"),
+        LocalPlayer:FindFirstChild("Data"),
+        LocalPlayer:FindFirstChild("Stats"),
+        LocalPlayer:FindFirstChild("Economy")
+    }
+    for _, container in ipairs(containers) do
+        if container then
+            for _, v in ipairs(container:GetDescendants()) do
+                if v:IsA("IntValue") or v:IsA("NumberValue") then
+                    local ln = string.lower(v.Name)
+                    if ln == "cash" or ln == "money" or ln == "dollars" or string.find(ln, "cash") or string.find(ln, "money") then
+                        return v.Value
+                    end
+                end
+            end
+        end
+    end
+
+    local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    if playerGui then
+        for _, lbl in ipairs(playerGui:GetDescendants()) do
+            if (lbl:IsA("TextLabel") or lbl:IsA("TextButton")) and lbl.Visible then
+                local txt = lbl.Text or ""
+                if string.find(txt, "%$") then
+                    local n = ParseCurrencyNumber(txt)
+                    if n and n >= 0 and n < 100000000 then
+                        return n
+                    end
+                end
+            end
+        end
+    end
+    return 0
+end
+
+local function FindNearestBankPoint()
+    local root = GetRoot()
+    local origin = root and root.Position or Vector3.new()
+    local bestPart = nil
+    local bestDist = math.huge
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("BasePart") or obj:IsA("Model") then
+            local n = string.lower(obj.Name)
+            if string.find(n, "bank") or string.find(n, "atm") then
+                local part = obj:IsA("Model") and (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")) or obj
+                if part then
+                    local d = (part.Position - origin).Magnitude
+                    if d < bestDist then
+                        bestDist = d
+                        bestPart = part
+                    end
+                end
+            end
+        end
+    end
+
+    return bestPart
+end
+
+local function OpenNearestBank()
+    local bankPart = FindNearestBankPoint()
+    if bankPart then
+        MoveSafelyToPosition(bankPart.Position)
+        StepWait()
+        local prompt = bankPart:FindFirstChildWhichIsA("ProximityPrompt", true)
+        if prompt and fireproximityprompt then
+            fireproximityprompt(prompt)
+            StepWait()
+        else
+            local cam = workspace.CurrentCamera
+            if cam then
+                local sp, onScreen = cam:WorldToViewportPoint(bankPart.Position)
+                if onScreen then
+                    MouseClickAt(sp.X, sp.Y)
+                    StepWait()
+                end
+            end
+        end
+    end
+end
+
+local function CloseBankGuiIfOpen()
+    local closeBtn = FindGuiButtonByKeywords({ "close", "exit", "x" }, false)
+    if closeBtn then
+        local ancestorText = ""
+        for _, lbl in ipairs(closeBtn.Parent and closeBtn.Parent:GetDescendants() or {}) do
+            if lbl:IsA("TextLabel") then
+                ancestorText = ancestorText .. " " .. string.lower(lbl.Text)
+            end
+        end
+        if string.find(ancestorText, "bank") or string.find(ancestorText, "atm") or string.find(ancestorText, "deposit") or string.find(ancestorText, "withdraw") then
+            MouseClickGuiObject(closeBtn)
+            StepWait()
+        end
+    end
+end
+
+local function DepositCashIfOverThreshold()
+    local cash = GetCashAmount()
+    if cash <= GameConfig.BankDepositThreshold then
+        return
+    end
+
+    SetActivity("Banking", string.format("Cash ($%d) > $%d. Going to nearest bank to deposit...", math.floor(cash), GameConfig.BankDepositThreshold))
+    StepWait()
+    OpenNearestBank()
+
+    local depositInput = nil
+    local depositConfirmBtn = nil
+    local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    if playerGui then
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if obj:IsA("TextBox") and obj.Visible then
+                depositInput = obj
+            end
+        end
+    end
+
+    local depositTabOrBtn = FindGuiButtonByKeywords({ "deposit" }, false)
+    if depositTabOrBtn then
+        MouseClickGuiObject(depositTabOrBtn)
+        StepWait()
+    end
+
+    if depositInput then
+        MouseClickGuiObject(depositInput)
+        task.wait(0.1)
+        depositInput.Text = tostring(math.floor(cash))
+        StepWait()
+    end
+
+    depositConfirmBtn = FindGuiButtonByKeywords({ "deposit", "confirm", "submit" }, true) or FindGuiButtonByKeywords({ "deposit", "confirm" }, false)
+    if depositConfirmBtn then
+        MouseClickGuiObject(depositConfirmBtn)
+        StepWait()
+    end
+
+    CloseBankGuiIfOpen()
+end
+
+local function EstimateShoppingCost(buyRod, buyBait)
+    local total = 0
+    if buyRod then
+        local rodEntry = GetBestRodForLevel(State.LastFishingLevel)
+        total += (RodPrices[rodEntry.Name] or 150)
+    end
+    if buyBait then
+        local baitEntry = GetBestBaitForLevel(State.LastFishingLevel)
+        local qty = math.clamp(State.BaitPurchaseAmount, 10, 15)
+        local unitPrice = BaitPrices[baitEntry.Name] or 30
+        total += (unitPrice * qty)
+    end
+    return total
+end
+
+local function WithdrawFundsForShopping(buyRod, buyBait)
+    local needed = EstimateShoppingCost(buyRod, buyBait)
+    if needed <= 0 then return end
+
+    local cash = GetCashAmount()
+    if cash >= needed then
+        return
+    end
+
+    local toWithdraw = math.ceil(needed - cash)
+    SetActivity("Banking", string.format("Need $%d (Cash: $%d). Going to bank to withdraw $%d...", needed, math.floor(cash), toWithdraw))
+    StepWait()
+    OpenNearestBank()
+
+    local withdrawTabOrBtn = FindGuiButtonByKeywords({ "withdraw" }, false)
+    if withdrawTabOrBtn then
+        MouseClickGuiObject(withdrawTabOrBtn)
+        StepWait()
+    end
+
+    local withdrawInput = nil
+    local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    if playerGui then
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if obj:IsA("TextBox") and obj.Visible then
+                withdrawInput = obj
+                break
+            end
+        end
+    end
+
+    if withdrawInput then
+        MouseClickGuiObject(withdrawInput)
+        task.wait(0.1)
+        withdrawInput.Text = tostring(toWithdraw)
+        StepWait()
+    end
+
+    local withdrawConfirmBtn = FindGuiButtonByKeywords({ "withdraw", "confirm", "submit" }, true) or FindGuiButtonByKeywords({ "withdraw", "confirm" }, false)
+    if withdrawConfirmBtn then
+        MouseClickGuiObject(withdrawConfirmBtn)
+        StepWait()
+    end
+
+    CloseBankGuiIfOpen()
+end
+
+-- شراء السنارة (ضغطة ماوس واحدة) والطعم (بعدّاد السلايدر من 10 إلى 15)
+local function PurchaseRodAndBait(buyRod, buyBait)
+    WithdrawFundsForShopping(buyRod, buyBait)
+    GoToJacksHardwareAndOpenFishingTab()
+
+    if buyRod then
+        local rodEntry = GetBestRodForLevel(State.LastFishingLevel)
+        SetActivity("Shopping", "Buying rod: " .. rodEntry.Name .. " (1 click)")
+        local rodBtn = FindShopItemBuyButton(rodEntry.Keywords)
+        if not rodBtn then
+            local scrollFrame = LocalPlayer.PlayerGui:FindFirstChildWhichIsA("ScrollingFrame", true)
+            if scrollFrame then
+                MouseScrollDownAt(scrollFrame, 4)
+                StepWait()
+                rodBtn = FindShopItemBuyButton(rodEntry.Keywords)
+            end
+        end
+        if rodBtn then
+            MouseClickGuiObject(rodBtn)
+            State.LastRod = rodEntry.Name
+        end
+        StepWait()
+        DropOutdatedRods(rodEntry.Name)
+        StepWait()
+    end
+
+    if buyBait then
+        local baitEntry = GetBestBaitForLevel(State.LastFishingLevel)
+        local qty = math.clamp(State.BaitPurchaseAmount, 10, 15)
+        SetActivity("Shopping", string.format("Buying bait: %s (%d clicks)", baitEntry.Name, qty))
+
+        local baitBtn = FindShopItemBuyButton(baitEntry.Keywords)
+        if not baitBtn then
+            local scrollFrame = LocalPlayer.PlayerGui:FindFirstChildWhichIsA("ScrollingFrame", true)
+            if scrollFrame then
+                MouseScrollDownAt(scrollFrame, 4)
+                StepWait()
+                baitBtn = FindShopItemBuyButton(baitEntry.Keywords)
+            end
+        end
+
+        if baitBtn then
+            for i = 1, qty do
+                if not State.AutoFish then break end
+                MouseClickGuiObject(baitBtn)
+                State.LastBait = baitEntry.Name
+                State.CurrentBaitLeft = i
+                RefreshDashboard()
+                StepWait()
+            end
+        else
+            State.LastBait = baitEntry.Name
+            State.CurrentBaitLeft = qty
+            RefreshDashboard()
+            StepWait()
+        end
+    end
+
+    -- إغلاق نافذة المتجر بزر X الأحمر
+    local closeBtn = FindGuiButtonByKeywords({ "close", "x" }, false)
+    if closeBtn then
+        MouseClickGuiObject(closeBtn)
+        StepWait()
+    end
+end
+
+-- التوجه لمنطقة الصيد حسب المستوى
+local function GoToFishingSpot(zoneKeywords)
+    SetActivity("Traveling", "Moving to fishing spot: " .. State.LastZone)
+    local spot = FindPartByKeywords(zoneKeywords)
+    if spot then
+        MoveSafelyToPosition(spot.Position)
+    end
+    StepWait()
+end
+
+-- النقر بالماوس على منتصف البحر/الماء لرمي السنارة
+local function ClickCenterOfWater(zoneKeywords)
+    local cam = workspace.CurrentCamera
+    local waterPart = FindPartByKeywords(zoneKeywords) or FindPartByKeywords({ "water", "pond", "lake", "sea", "ocean" })
+
+    if cam and waterPart then
+        local screenPos, onScreen = cam:WorldToViewportPoint(waterPart.Position)
+        if onScreen then
+            MouseClickAt(screenPos.X, screenPos.Y)
+            return
+        end
+    end
+
+    MouseClickScreenCenter()
+end
+
+-- البحث عن شريط الصيد الأخضر والمؤشر الأبيض
+local function FindFishingMinigameBar()
+    local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    if not playerGui then return nil, nil end
+
+    local greenTarget = nil
+    local whiteNeedle = nil
+
+    for _, obj in ipairs(playerGui:GetDescendants()) do
+        if obj:IsA("Frame") and obj.Visible and obj.AbsoluteSize.X > 1 and obj.AbsoluteSize.Y > 6 then
+            local c = obj.BackgroundColor3
+            -- اللون الأخضر المستهدف
+            if c.G > 0.55 and c.R < 0.45 and c.B < 0.45 and obj.AbsoluteSize.X >= 18 then
+                greenTarget = obj
+            -- الخط الأبيض المتحرك (needle)
+            elseif c.R > 0.85 and c.G > 0.85 and c.B > 0.85 and obj.AbsoluteSize.X <= 14 then
+                whiteNeedle = obj
+            end
+        end
+    end
+
+    return greenTarget, whiteNeedle
+end
+
+-- تنفيذ صيدة واحدة مع متابعة الشريط الأخضر والمؤشر الأبيض بدقة
+local function FishOneRound(zoneKeywords)
+    local char = LocalPlayer.Character
+    local rodTool = char and char:FindFirstChildWhichIsA("Tool")
+    if not rodTool and LocalPlayer:FindFirstChild("Backpack") then
+        for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+            if t:IsA("Tool") and string.find(string.lower(t.Name), "rod") then
+                t.Parent = char
+                rodTool = t
+                break
+            end
+        end
+    end
+
+    SetActivity("Fishing", "Clicking center of water to cast line...")
+    ClickCenterOfWater(zoneKeywords)
+    StepWait()
+
+    local barAppeared = false
+    local clickedGreen = false
+    local timeout = tick() + 18
+
+    while State.AutoFish and tick() < timeout do
+        local greenZone, needle = FindFishingMinigameBar()
+
+        if greenZone and needle then
+            barAppeared = true
+            local nCenter = needle.AbsolutePosition.X + (needle.AbsoluteSize.X * 0.5)
+            local gLeft = greenZone.AbsolutePosition.X
+            local gRight = gLeft + greenZone.AbsoluteSize.X
+
+            -- عندما يصل الخط الأبيض فوق اللون الأخضر يضغط فوراً ضغطة واحدة
+            if not clickedGreen and nCenter >= gLeft and nCenter <= gRight then
+                clickedGreen = true
+                MouseClickScreenCenter()
+            end
+        elseif barAppeared and not greenZone then
+            -- إذا اختفى الشريط من الشاشة يضغط على نص الشاشة
+            MouseClickScreenCenter()
+            break
+        end
+
+        RunService.Heartbeat:Wait()
+    end
+
+    State.FishCaught += 1
+    State.CurrentBaitLeft = math.max(0, State.CurrentBaitLeft - 1)
+    RefreshDashboard()
+    StepWait()
+    DepositCashIfOverThreshold()
+end
+
+-- تتبع موت اللاعب لشراء سنارة جديدة عند إعادة الحياة فقط
+LocalPlayer.CharacterAdded:Connect(function()
+    State.Deaths += 1
+    if State.AutoFish then
+        State.PendingRodUpgradeOnRespawn = true
+        SetActivity("Respawned", "Character died - will buy rod & bait on next cycle")
+    end
+    RefreshDashboard()
+end)
+
+-- =========================================================================
+-- الحلقة الرئيسية للصيد الآلي المتكامل
+-- =========================================================================
+local function StartFishingAutomation()
+    if State.IsBusy then return end
+    State.IsBusy = true
+
+    task.spawn(function()
+        -- 1. أول ما يشتغل السكربت: فحص المستوى، تجهيز المركبة، والذهاب لمتجر جاك لشراء السنارة والطعم
+        local lvl = GetFishingLevel()
+        State.LastFishingLevel = lvl
+        local zoneName, zoneKeywords = GetBestZoneForLevel(lvl)
+        State.LastZone = zoneName
+
+        SetActivity("Starting", string.format("Checking Fishing Level: %d", lvl))
+        StepWait()
+
+        PrepareVehicle()
+        PurchaseRodAndBait(true, true)
+        GoToFishingSpot(zoneKeywords)
+
+        -- 2. حلقة الصيد المستمرة
+        while State.AutoFish do
+            lvl = GetFishingLevel()
+            State.LastFishingLevel = lvl
+            zoneName, zoneKeywords = GetBestZoneForLevel(lvl)
+            State.LastZone = zoneName
+
+            -- إذا مات اللاعب يشتري سنارة جديدة وطعماً جديداً
+            if State.PendingRodUpgradeOnRespawn then
+                State.PendingRodUpgradeOnRespawn = false
+                PrepareVehicle()
+                PurchaseRodAndBait(true, true)
+                GoToFishingSpot(zoneKeywords)
+            end
+
+            -- يصيد صيدة واحدة
+            FishOneRound(zoneKeywords)
+
+            -- يفحص الليفل بعد الصيدة، ويكمل الطعم الحالي حتى ينتهي
+            local updatedLvl = GetFishingLevel()
+            if updatedLvl > State.LastFishingLevel then
+                State.LastFishingLevel = updatedLvl
+                SetActivity("Fishing", string.format("Level up to %d! Finishing current bait...", updatedLvl))
+                RefreshDashboard()
+            end
+
+            -- عند انتهاء الطعم يشتري طعماً جديداً حسب الليفل الجديد (بدون شراء سنارة إلا عند الموت)
+            if State.CurrentBaitLeft <= 0 and State.AutoFish then
+                local newZoneName, newZoneKeywords = GetBestZoneForLevel(updatedLvl)
+                State.LastZone = newZoneName
+                PrepareVehicle()
+                PurchaseRodAndBait(false, true)
+                GoToFishingSpot(newZoneKeywords)
+            end
+        end
+
+        State.IsBusy = false
+        SetActivity("Idle", "Automation stopped.")
+    end)
+end
+
+-- =========================================================================
+-- عناصر الواجهة (Dashboard, Fishing, General, Settings)
+-- =========================================================================
+DashboardTab:Toggle({
+    Title = "Start Farming",
+    Desc = "تشغيل أو إيقاف الصيد التلقائي الكامل",
+    Value = false,
+    Callback = function(val)
+        State.MasterFarm = val
+        State.AutoFish = val
+        if val then
+            StartFishingAutomation()
+        else
+            SetActivity("Idle", "Stopped by user.")
+        end
+    end
+})
+
+StatusCard = DashboardTab:Paragraph({ Title = "Status & Vehicle", Desc = "" })
+FishingStatsCard = DashboardTab:Paragraph({ Title = "Fishing Stats", Desc = "" })
+GearCard = DashboardTab:Paragraph({ Title = "Current Setup", Desc = "" })
+CurrentCard = DashboardTab:Paragraph({ Title = "Current Action", Desc = "" })
+
+FishingTab:Toggle({
+    Title = "Auto Fish",
+    Desc = "فحص الليفل، الشراء من متجر جاك، الصيد الذكي، ومتابعة الشريط الأخضر",
+    Value = false,
+    Callback = function(val)
+        State.AutoFish = val
+        State.MasterFarm = val
+        if val then
+            StartFishingAutomation()
+        else
+            SetActivity("Idle", "Stopped by user.")
+        end
+    end
+})
+
+FishingTab:Slider({
+    Title = "Bait Purchase Amount",
+    Desc = "تحديد عدد نقرات شراء الطعم (من 10 إلى 15)",
+    Step = 1,
+    Value = {
+        Min = 10,
+        Max = 15,
+        Default = 12
+    },
+    Callback = function(val)
+        State.BaitPurchaseAmount = val
+        RefreshDashboard()
+    end
+})
+
+GeneralTab:Dropdown({
+    Title = "Vehicle Type",
+    Desc = "اختر السيارة أو السيكل للتنقل",
+    Values = { "Car", "Bike" },
+    Default = "Car",
+    Callback = function(selected)
+        State.VehicleMode = selected
+        RefreshDashboard()
+    end
+})
+
+GeneralTab:Slider({
+    Title = "Vehicle Speed",
+    Desc = "تحديد سرعة المركبة من 10 إلى 120",
+    Step = 1,
+    Value = {
+        Min = 10,
+        Max = 120,
+        Default = 60
+    },
+    Callback = function(val)
+        State.VehicleSpeed = val
+        RefreshDashboard()
+    end
+})
+
+RunService.Heartbeat:Connect(function()
+    local _, hum = GetRoot()
+    if hum and hum.Sit and hum.SeatPart and hum.SeatPart:IsA("VehicleSeat") then
+        hum.SeatPart.MaxSpeed = State.VehicleSpeed
+    end
+end)
+
+SettingsTab:Button({
+    Title = "Set Current Spot as Jack's Counter",
+    Desc = "قف على السجادة السوداء أمام البائع واضغط هنا لتثبيت الإحداثيات",
+    Callback = function()
+        local root = GetRoot()
+        if root then
+            GameConfig.HardwareCounterSpot = root.CFrame
+            SetActivity(State.Status, "Saved Jack's Counter CFrame: " .. tostring(root.Position))
+        end
+    end
+})
+
+SettingsTab:Paragraph({
+    Title = "Controls & Safety",
+    Desc = "Toggle UI: Right Ctrl\nStep Delay: 2 Seconds\nMovement: Smooth Path/Drive (No Instant TP)"
+})
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.RightControl and Window.Toggle then
+        pcall(function() Window:Toggle() end)
+    end
+end)
+
+RefreshDashboard()
