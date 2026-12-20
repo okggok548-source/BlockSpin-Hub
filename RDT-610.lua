@@ -2,7 +2,7 @@
 -- BLOCK SPIN | RDT-610 [1/6]
 -- ============================================
 
-local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua"))()
 local Win = WindUI:CreateWindow({ Title = "block spin | RDT-610", Author = "RDT Dev" })
 
 local MainTab = Win:Tab({ Title = "الرئيسية", Icon = "home" })
