@@ -1,24 +1,7 @@
 -- ============================================
--- BLOCK SPIN | RDT-610 [Fluent] [1/6]
+-- BLOCK SPIN | RDT-610 [Local UI] [1/6]
+-- واجهة محلية - بدون أي روابط
 -- ============================================
-
-local ok, Fluent = pcall(function()
-    return loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/refs/heads/master/Library.lua"))()
-end)
-if not ok then
-    warn("RDT-610: فشل تحميل Fluent، تأكد من الإنترنت")
-    return
-end
-
-local Window = Fluent:CreateWindow({
-    Title = "block spin | RDT-610",
-    SubTitle = "by RDT Dev",
-    TabWidth = 160,
-    Size = UDim2.fromOffset(580, 460),
-    Acrylic = true,
-    Theme = "Dark",
-    MinimizeKey = Enum.KeyCode.RightControl
-})
 
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
@@ -36,16 +19,11 @@ local function fire(action, ...)
     if Send then pcall(function() Send:FireServer(action, ...) end) end
 end
 
-local function notify(t, c)
-    pcall(function() Fluent:Notify({ Title = t, Content = c, Duration = 5 }) end)
+local function guiParent()
+    return (gethui and gethui()) or game:GetService("CoreGui")
 end
 
-local MainTab = Window:AddTab({ Title = "الرئيسية", Icon = "home" })
-local CarTab = Window:AddTab({ Title = "السيارات", Icon = "car" })
-local FarmTab = Window:AddTab({ Title = "التفريم", Icon = "coins" })
-local ESPTab = Window:AddTab({ Title = "العرض", Icon = "eye" })
-local SettingsTab = Window:AddTab({ Title = "اعدادات", Icon = "settings" })
-
+-- ===== الإعدادات =====
 local CFG_FILE = "rdt610.json"
 local cfg = {
     circleOn=false, circleSize=300, aimOn=false, speedOn=false,
@@ -62,7 +40,283 @@ pcall(function()
     end
 end)
 
-notify("RDT-610 [1/6]", "الواجهة جاهزة")
+-- ===== بناء الواجهة =====
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "RDT610"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 9999
+ScreenGui.Parent = guiParent()
+
+-- زر عائم للفتح/الإغلاق
+local FloatBtn = Instance.new("TextButton")
+FloatBtn.Size = UDim2.fromOffset(50,50)
+FloatBtn.Position = UDim2.new(0,10,0.5,-25)
+FloatBtn.BackgroundColor3 = Color3.fromRGB(40,40,60)
+FloatBtn.Text = "⚙"
+FloatBtn.TextColor3 = Color3.new(1,1,1)
+FloatBtn.TextSize = 24
+FloatBtn.Font = Enum.Font.GothamBold
+FloatBtn.Parent = ScreenGui
+Instance.new("UICorner", FloatBtn).CornerRadius = UDim.new(1,0)
+
+-- النافذة الرئيسية
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.fromOffset(520,380)
+MainFrame.Position = UDim2.new(0.5,-260,0.5,-190)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20,20,28)
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = false
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0,10)
+local stroke = Instance.new("UIStroke", MainFrame)
+stroke.Color = Color3.fromRGB(80,80,120); stroke.Thickness = 1
+
+-- العنوان
+local TitleBar = Instance.new("Frame")
+TitleBar.Size = UDim2.new(1,0,0,40)
+TitleBar.BackgroundColor3 = Color3.fromRGB(30,30,45)
+TitleBar.BorderSizePixel = 0
+TitleBar.Parent = MainFrame
+Instance.new("UICorner", TitleBar).CornerRadius = UDim.new(0,10)
+local TitleLbl = Instance.new("TextLabel")
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Size = UDim2.new(1,-40,1,0)
+TitleLbl.Position = UDim2.new(0,15,0,0)
+TitleLbl.Font = Enum.Font.GothamBold
+TitleLbl.TextSize = 16
+TitleLbl.TextColor3 = Color3.fromRGB(255,200,80)
+TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+TitleLbl.Text = "block spin | RDT-610"
+TitleLbl.Parent = TitleBar
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.fromOffset(28,28)
+CloseBtn.Position = UDim2.new(1,-34,0,6)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(200,60,60)
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.new(1,1,1)
+CloseBtn.TextSize = 14
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.Parent = TitleBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0,6)
+
+-- التبويبات (أعمدة)
+local TabHolder = Instance.new("Frame")
+TabHolder.Size = UDim2.new(0,120,1,-40)
+TabHolder.Position = UDim2.new(0,0,0,40)
+TabHolder.BackgroundColor3 = Color3.fromRGB(25,25,35)
+TabHolder.BorderSizePixel = 0
+TabHolder.Parent = MainFrame
+local tabList = Instance.new("UIListLayout", TabHolder)
+tabList.Padding = UDim.new(0,4)
+tabList.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- منطقة المحتوى
+local Content = Instance.new("ScrollingFrame")
+Content.Size = UDim2.new(1,-120,1,-40)
+Content.Position = UDim2.new(0,120,0,40)
+Content.BackgroundTransparency = 1
+Content.BorderSizePixel = 0
+Content.ScrollBarThickness = 4
+Content.CanvasSize = UDim2.new(0,0,0,0)
+Content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Content.Parent = MainFrame
+local contentList = Instance.new("UIListLayout", Content)
+contentList.Padding = UDim.new(0,6)
+contentList.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- دوال إنشاء عناصر الواجهة
+local currentTab = nil
+
+local function makeTab(name, icon)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1,0,0,36)
+    btn.BackgroundColor3 = Color3.fromRGB(30,30,45)
+    btn.Text = icon .. "  " .. name
+    btn.TextColor3 = Color3.fromRGB(180,180,200)
+    btn.TextSize = 13
+    btn.Font = Enum.Font.GothamBold
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.Parent = TabHolder
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0,6)
+    local holder = Instance.new("Frame")
+    holder.BackgroundTransparency = 1
+    holder.Size = UDim2.new(1,0,1,0)
+    holder.Visible = false
+    holder.Parent = Content
+    local hl = Instance.new("UIListLayout", holder)
+    hl.Padding = UDim.new(0,6)
+    hl.SortOrder = Enum.SortOrder.LayoutOrder
+    btn.MouseButton1Click:Connect(function()
+        for _,c in ipairs(Content:GetChildren()) do
+            if c:IsA("Frame") then c.Visible = false end
+        end
+        holder.Visible = true
+        currentTab = name
+        for _,b in ipairs(TabHolder:GetChildren()) do
+            if b:IsA("TextButton") then b.BackgroundColor3 = Color3.fromRGB(30,30,45) end
+        end
+        btn.BackgroundColor3 = Color3.fromRGB(60,60,100)
+    end)
+    return holder
+end
+
+local function makeToggle(parent, title, default, cb)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1,-10,0,34)
+    row.BackgroundColor3 = Color3.fromRGB(30,30,42)
+    row.BorderSizePixel = 0
+    row.LayoutOrder = #parent:GetChildren()
+    row.Parent = parent
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0,6)
+    local lbl = Instance.new("TextLabel")
+    lbl.BackgroundTransparency = 1
+    lbl.Size = UDim2.new(1,-70,1,0)
+    lbl.Position = UDim2.new(0,10,0,0)
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 13
+    lbl.TextColor3 = Color3.new(1,1,1)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Text = title
+    lbl.Parent = row
+    local tog = Instance.new("TextButton")
+    tog.Size = UDim2.fromOffset(40,20)
+    tog.Position = UDim2.new(1,-50,0.5,-10)
+    tog.BackgroundColor3 = default and Color3.fromRGB(46,160,90) or Color3.fromRGB(60,60,75)
+    tog.Text = ""
+    tog.Parent = row
+    Instance.new("UICorner", tog).CornerRadius = UDim.new(1,0)
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.fromOffset(16,16)
+    knob.Position = default and UDim2.new(1,-18,0.5,-8) or UDim2.new(0,2,0.5,-8)
+    knob.BackgroundColor3 = Color3.new(1,1,1)
+    knob.BorderSizePixel = 0
+    knob.Parent = tog
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(1,0)
+    local state = default
+    tog.MouseButton1Click:Connect(function()
+        state = not state
+        tog.BackgroundColor3 = state and Color3.fromRGB(46,160,90) or Color3.fromRGB(60,60,75)
+        knob.Position = state and UDim2.new(1,-18,0.5,-8) or UDim2.new(0,2,0.5,-8)
+        pcall(cb, state)
+    end)
+    return tog
+end
+
+local function makeSlider(parent, title, min, max, default, cb)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1,-10,0,44)
+    row.BackgroundColor3 = Color3.fromRGB(30,30,42)
+    row.BorderSizePixel = 0
+    row.LayoutOrder = #parent:GetChildren()
+    row.Parent = parent
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0,6)
+    local lbl = Instance.new("TextLabel")
+    lbl.BackgroundTransparency = 1
+    lbl.Size = UDim2.new(1,-70,0,16)
+    lbl.Position = UDim2.new(0,10,0,4)
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 13
+    lbl.TextColor3 = Color3.new(1,1,1)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Text = title
+    lbl.Parent = row
+    local val = Instance.new("TextLabel")
+    val.BackgroundTransparency = 1
+    val.Size = UDim2.fromOffset(50,16)
+    val.Position = UDim2.new(1,-60,0,4)
+    val.Font = Enum.Font.GothamBold
+    val.TextSize = 13
+    val.TextColor3 = Color3.fromRGB(255,200,80)
+    val.Text = tostring(default)
+    val.Parent = row
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(1,-20,0,6)
+    bar.Position = UDim2.new(0,10,0,26)
+    bar.BackgroundColor3 = Color3.fromRGB(50,50,66)
+    bar.BorderSizePixel = 0
+    bar.Parent = row
+    Instance.new("UICorner", bar).CornerRadius = UDim.new(1,0)
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new(math.clamp((default-min)/(max-min),0,1),0,1,0)
+    fill.BackgroundColor3 = Color3.fromRGB(90,120,255)
+    fill.BorderSizePixel = 0
+    fill.Parent = bar
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(1,0)
+    local cur = default
+    local function setFromX(x)
+        local rel = math.clamp((x - bar.AbsolutePosition.X)/bar.AbsoluteSize.X, 0, 1)
+        cur = math.floor(min + rel*(max-min) + 0.5)
+        fill.Size = UDim2.new(rel,0,1,0)
+        val.Text = tostring(cur)
+        pcall(cb, cur)
+    end
+    bar.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            setFromX(i.Position.X)
+            i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then end end)
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
+            if UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then setFromX(i.Position.X) end
+        end
+    end)
+end
+
+local function makeButton(parent, title, cb)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1,-10,0,34)
+    btn.BackgroundColor3 = Color3.fromRGB(40,60,100)
+    btn.Text = title
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.TextSize = 13
+    btn.Font = Enum.Font.GothamBold
+    btn.BorderSizePixel = 0
+    btn.LayoutOrder = #parent:GetChildren()
+    btn.Parent = parent
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0,6)
+    btn.MouseButton1Click:Connect(function() pcall(cb) end)
+end
+
+-- إنشاء التبويبات
+local MainTab = makeTab("الرئيسية", "🏠")
+local CarTab = makeTab("السيارات", "🚗")
+local FarmTab = makeTab("التفريم", "💰")
+local ESPTab = makeTab("العرض", "👁")
+local SetTab = makeTab("اعدادات", "⚙")
+
+-- فتح أول تبويب
+MainTab.Visible = true
+
+-- فتح/إغلاق
+FloatBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+CloseBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+end)
+
+local function notify(t, c)
+    local n = Instance.new("TextLabel")
+    n.Size = UDim2.fromOffset(260,40)
+    n.Position = UDim2.new(0.5,-130,0,10)
+    n.BackgroundColor3 = Color3.fromRGB(30,30,45)
+    n.Text = t .. "\n" .. c
+    n.TextColor3 = Color3.new(1,1,1)
+    n.TextSize = 12
+    n.Font = Enum.Font.GothamBold
+    n.TextWrapped = true
+    n.Parent = ScreenGui
+    Instance.new("UICorner", n).CornerRadius = UDim.new(0,8)
+    task.delay(4, function()
+        Tween:Create(n, TweenInfo.new(0.5), {BackgroundTransparency=1, TextTransparency=1}):Play()
+        task.wait(0.5); n:Destroy()
+    end)
+end
+
+notify("RDT-610 [1/6]", "الواجهة محلية - لا روابط")
 -- ============================================
 -- [2/6] Core Movement
 -- ============================================
@@ -176,7 +430,7 @@ local circleGui, circleFrame, gradient, conn
 local function createCircle()
     if circleGui then return end
     circleGui = Instance.new("ScreenGui"); circleGui.Name="RainbowCircle"; circleGui.IgnoreGuiInset=true; circleGui.ResetOnSpawn=false
-    circleGui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+    circleGui.Parent = guiParent()
     circleFrame = Instance.new("Frame"); circleFrame.AnchorPoint=Vector2.new(0.5,0.5); circleFrame.Position=UDim2.fromScale(0.5,0.5)
     circleFrame.Size=UDim2.fromOffset(cfg.circleSize,cfg.circleSize); circleFrame.BackgroundTransparency=1; circleFrame.Parent=circleGui
     Instance.new("UICorner", circleFrame).CornerRadius=UDim.new(1,0)
@@ -234,7 +488,7 @@ local function startAim()
     aimEnabled = true
     if aimGui then return end
     aimGui = Instance.new("ScreenGui"); aimGui.Name="RainbowAimLine"; aimGui.IgnoreGuiInset=true; aimGui.ResetOnSpawn=false
-    aimGui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+    aimGui.Parent = guiParent()
     aimLine = Instance.new("Frame"); aimLine.AnchorPoint=Vector2.new(0.5,0.5); aimLine.BorderSizePixel=0; aimLine.Visible=false; aimLine.Parent=aimGui
     aimGradient = Instance.new("UIGradient"); aimGradient.Color=rainbowColors; aimGradient.Parent=aimLine
     aimConn = RunService.RenderStepped:Connect(function()
@@ -297,7 +551,6 @@ notify("RDT-610 [3/6]", "القتال جاهز")
 -- [4/6] NoClip & Vehicles
 -- ============================================
 
--- ===== Underground Panel (NoClip) =====
 local depth = 20
 local undergroundOn = false
 local savedCFrame, baseY, noclipConn, lockConn, savedCollide = nil, nil, nil, nil, {}
@@ -364,7 +617,7 @@ local function round(obj, r) local c = Instance.new("UICorner"); c.CornerRadius 
 local function createDistPanel()
     if distGui then return end
     distGui = Instance.new("ScreenGui"); distGui.Name="DepthPanel"; distGui.IgnoreGuiInset=true; distGui.ResetOnSpawn=false
-    distGui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+    distGui.Parent = guiParent()
     distPanel = Instance.new("Frame"); distPanel.Size=UDim2.fromOffset(320,217); distPanel.Position=UDim2.fromScale(0.042,0.162)
     distPanel.BackgroundColor3=Color3.fromRGB(22,22,30); distPanel.BorderSizePixel=0; distPanel.Parent=distGui; round(distPanel, UDim.new(0,20))
     local uiScale = Instance.new("UIScale"); uiScale.Parent = distPanel
@@ -450,7 +703,7 @@ local function startCar()
         if cfg.carBumpOn then
             local p = s.Position
             for _, plr in ipairs(Players:GetPlayers()) do
-                if plr~=LP and plr.Character and not whitelist[plr] then
+                if plr~=LP and plr.Character and not isWL(plr) then
                     local pr = plr.Character:FindFirstChild("HumanoidRootPart")
                     if pr and (pr.Position - p).Magnitude < 10 then
                         pr.CFrame = pr.CFrame + (pr.Position - p).Unit * 5
@@ -486,7 +739,6 @@ notify("RDT-610 [4/6]", "NoClip + السيارات جاهزة")
 -- [5/6] Farming & ESP & SkipBox
 -- ============================================
 
--- ===== التفريم =====
 local farmConn, lastAction = nil, 0
 local function findATM()
     local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
@@ -586,7 +838,7 @@ local espConn
 local function createESP(plr)
     local top = Instance.new("BillboardGui"); top.Name="ESP_"..plr.Name; top.AlwaysOnTop=true
     top.Size=UDim2.fromOffset(200,80); top.StudsOffset=Vector3.new(0,3,0); top.MaxDistance=2000
-    top.Enabled=false; top.Parent=(gethui and gethui()) or game:GetService("CoreGui")
+    top.Enabled=false; top.Parent=guiParent()
     local name = Instance.new("TextLabel"); name.BackgroundTransparency=1; name.Size=UDim2.new(1,0,0,20)
     name.Font=Enum.Font.GothamBold; name.TextSize=14; name.TextColor3=Color3.new(1,1,1)
     name.TextStrokeTransparency=0.3; name.Text=plr.Name; name.Parent=top
@@ -675,66 +927,65 @@ notify("RDT-610 [5/6]", "التفريم + ESP جاهز")
 -- ============================================
 
 -- ===== الرئيسية =====
-MainTab:AddToggle("circleOn", {Title="دائره قوس قزح", Default=cfg.circleOn, Callback=function(v) cfg.circleOn=v; if v then createCircle() else destroyCircle() end end})
-MainTab:AddSlider("circleSize", {Title="حجم الدائرة", Min=150, Max=900, Default=cfg.circleSize, Callback=function(v) cfg.circleSize=v; if circleFrame then circleFrame.Size=UDim2.fromOffset(v,v) end end})
-MainTab:AddToggle("aimOn", {Title="aimbot", Description="خيط قوس قزح + تصويب", Default=cfg.aimOn, Callback=function(v) cfg.aimOn=v; if v then startAim() else stopAim() end end})
-MainTab:AddToggle("speedOn", {Title="السرعه الخارقه", Default=cfg.speedOn, Callback=function(v) cfg.speedOn=v; if v then togSpeed(true) else togSpeed(false) end end})
-MainTab:AddToggle("jumpOn", {Title="النط القوي", Default=cfg.jumpOn, Callback=function(v) cfg.jumpOn=v; if v then togJump(true) else togJump(false) end end})
-MainTab:AddToggle("flyOn", {Title="طيران اللاعب", Description="WASD + Space + Shift", Default=cfg.flyOn, Callback=function(v) cfg.flyOn=v; togFly(v) end})
-MainTab:AddToggle("noclipOn", {Title="تحديد المسافه", Default=cfg.noclipOn, Callback=function(v) cfg.noclipOn=v; if v then createDistPanel() else destroyDistPanel() end})
-MainTab:AddToggle("killAuraOn", {Title="Kill Aura", Default=cfg.killAuraOn, Callback=function(v) cfg.killAuraOn=v; if v then startCombat() else stopCombat() end})
-MainTab:AddSlider("killRange", {Title="مدى Kill Aura", Min=5, Max=50, Default=cfg.killRange, Callback=function(v) cfg.killRange=v end})
-MainTab:AddToggle("noRecoilOn", {Title="منع ارتداد السلاح", Default=cfg.noRecoilOn, Callback=function(v) cfg.noRecoilOn=v; if v then startCombat() else stopCombat() end})
+makeToggle(MainTab, "دائره قوس قزح", cfg.circleOn, function(v) cfg.circleOn=v; if v then createCircle() else destroyCircle() end end)
+makeSlider(MainTab, "حجم الدائرة", 150, 900, cfg.circleSize, function(v) cfg.circleSize=v; if circleFrame then circleFrame.Size=UDim2.fromOffset(v,v) end end)
+makeToggle(MainTab, "aimbot", cfg.aimOn, function(v) cfg.aimOn=v; if v then startAim() else stopAim() end end)
+makeToggle(MainTab, "السرعه الخارقه", cfg.speedOn, function(v) cfg.speedOn=v; if v then togSpeed(true) else togSpeed(false) end end)
+makeToggle(MainTab, "النط القوي", cfg.jumpOn, function(v) cfg.jumpOn=v; if v then togJump(true) else togJump(false) end end)
+makeToggle(MainTab, "طيران اللاعب", cfg.flyOn, function(v) cfg.flyOn=v; togFly(v) end)
+makeToggle(MainTab, "تحديد المسافه", cfg.noclipOn, function(v) cfg.noclipOn=v; if v then createDistPanel() else destroyDistPanel() end end)
+makeToggle(MainTab, "Kill Aura", cfg.killAuraOn, function(v) cfg.killAuraOn=v; if v then startCombat() else stopCombat() end end)
+makeSlider(MainTab, "مدى Kill Aura", 5, 50, cfg.killRange, function(v) cfg.killRange=v end)
+makeToggle(MainTab, "منع ارتداد السلاح", cfg.noRecoilOn, function(v) cfg.noRecoilOn=v; if v then startCombat() else stopCombat() end end)
 
 -- Whitelist
-local wlSection = MainTab:AddSection("القائمة البيضاء (استثناء)")
 for _, plr in ipairs(Players:GetPlayers()) do
     if plr~=LP then
-        wlSection:AddButton({Title="استثناء: "..plr.Name, Callback=function() toggleWL(plr) end})
+        makeButton(MainTab, "استثناء: "..plr.Name, function() toggleWL(plr) end)
     end
 end
 Players.PlayerAdded:Connect(function(plr)
-    wlSection:AddButton({Title="استثناء: "..plr.Name, Callback=function() toggleWL(plr) end})
+    makeButton(MainTab, "استثناء: "..plr.Name, function() toggleWL(plr) end)
 end)
 
 -- ===== السيارات =====
-CarTab:AddToggle("carFlyOn", {Title="Fly Vehicle", Default=cfg.carFlyOn, Callback=function(v) cfg.carFlyOn=v; if v then startCar() else stopCar() end})
-CarTab:AddSlider("flyH", {Title="Fly Height", Min=-50, Max=100, Default=cfg.flyH, Callback=function(v) cfg.flyH=v end})
-CarTab:AddToggle("carBumpOn", {Title="Car Bump Aura", Description="صد اللاعبين القريبين", Default=cfg.carBumpOn, Callback=function(v) cfg.carBumpOn=v; if v then startCar() else stopCar() end})
-CarTab:AddToggle("carNoclipOn", {Title="Car Noclip", Description="اختراق السيارة للجدران", Default=cfg.carNoclipOn, Callback=function(v) cfg.carNoclipOn=v; if v then startCar() else stopCar() end})
-CarTab:AddToggle("carLockOn", {Title="Auto Lock", Default=cfg.carLockOn, Callback=function(v) cfg.carLockOn=v; if v then startCar() else stopCar() end})
-CarTab:AddToggle("carRepairOn", {Title="Auto Repair", Description="إصلاح تلقائي عند 50% HP", Default=cfg.carRepairOn, Callback=function(v) cfg.carRepairOn=v; if v then startCar() else stopCar() end})
-CarTab:AddSlider("carSpeed", {Title="تحديد السرعة", Min=20, Max=200, Default=cfg.carSpeed, Callback=function(v) cfg.carSpeed=v end})
-CarTab:AddButton({Title="استدعاء السيارة", Callback=function() summonCar() end})
+makeToggle(CarTab, "Fly Vehicle", cfg.carFlyOn, function(v) cfg.carFlyOn=v; if v then startCar() else stopCar() end end)
+makeSlider(CarTab, "Fly Height", -50, 100, cfg.flyH, function(v) cfg.flyH=v end)
+makeToggle(CarTab, "Car Bump Aura", cfg.carBumpOn, function(v) cfg.carBumpOn=v; if v then startCar() else stopCar() end end)
+makeToggle(CarTab, "Car Noclip", cfg.carNoclipOn, function(v) cfg.carNoclipOn=v; if v then startCar() else stopCar() end end)
+makeToggle(CarTab, "Auto Lock", cfg.carLockOn, function(v) cfg.carLockOn=v; if v then startCar() else stopCar() end end)
+makeToggle(CarTab, "Auto Repair", cfg.carRepairOn, function(v) cfg.carRepairOn=v; if v then startCar() else stopCar() end end)
+makeSlider(CarTab, "تحديد السرعة", 20, 200, cfg.carSpeed, function(v) cfg.carSpeed=v end)
+makeButton(CarTab, "استدعاء السيارة", function() summonCar() end)
 
 -- ===== التفريم =====
-FarmTab:AddToggle("autoATM", {Title="Auto ATM", Default=cfg.autoATM, Callback=function(v) cfg.autoATM=v; if v then startFarm() else stopFarm() end})
-FarmTab:AddToggle("autoDep", {Title="Auto Deposit", Default=cfg.autoDep, Callback=function(v) cfg.autoDep=v; if v then startFarm() else stopFarm() end})
-FarmTab:AddToggle("autoJan", {Title="Auto Janitor", Default=cfg.autoJan, Callback=function(v) cfg.autoJan=v; if v then startFarm() else stopFarm() end})
-FarmTab:AddToggle("autoCook", {Title="Auto Cook", Default=cfg.autoCook, Callback=function(v) cfg.autoCook=v; if v then startFarm() else stopFarm() end})
-FarmTab:AddToggle("autoFish", {Title="Auto Fishing", Default=cfg.autoFish, Callback=function(v) cfg.autoFish=v; if v then startFarm() else stopFarm() end})
-FarmTab:AddToggle("autoFarm", {Title="Auto Farming", Default=cfg.autoFarm, Callback=function(v) cfg.autoFarm=v; if v then startFarm() else stopFarm() end})
-FarmTab:AddToggle("antiAFK", {Title="Anti-AFK", Default=cfg.antiAFK, Callback=function(v) cfg.antiAFK=v; if v then startFarm() else stopFarm() end})
-FarmTab:AddButton({Title="Server Hop", Callback=function() serverHop() end})
+makeToggle(FarmTab, "Auto ATM", cfg.autoATM, function(v) cfg.autoATM=v; if v then startFarm() else stopFarm() end end)
+makeToggle(FarmTab, "Auto Deposit", cfg.autoDep, function(v) cfg.autoDep=v; if v then startFarm() else stopFarm() end end)
+makeToggle(FarmTab, "Auto Janitor", cfg.autoJan, function(v) cfg.autoJan=v; if v then startFarm() else stopFarm() end end)
+makeToggle(FarmTab, "Auto Cook", cfg.autoCook, function(v) cfg.autoCook=v; if v then startFarm() else stopFarm() end end)
+makeToggle(FarmTab, "Auto Fishing", cfg.autoFish, function(v) cfg.autoFish=v; if v then startFarm() else stopFarm() end end)
+makeToggle(FarmTab, "Auto Farming", cfg.autoFarm, function(v) cfg.autoFarm=v; if v then startFarm() else stopFarm() end end)
+makeToggle(FarmTab, "Anti-AFK", cfg.antiAFK, function(v) cfg.antiAFK=v; if v then startFarm() else stopFarm() end end)
+makeButton(FarmTab, "Server Hop", function() serverHop() end)
 
 -- ===== العرض =====
-ESPTab:AddToggle("espHP", {Title="الدم", Default=cfg.espHP, Callback=function(v) cfg.espHP=v; refreshESP() end})
-ESPTab:AddToggle("espName", {Title="الاسامي", Default=cfg.espName, Callback=function(v) cfg.espName=v; refreshESP() end})
-ESPTab:AddToggle("espDist", {Title="المسافه", Default=cfg.espDist, Callback=function(v) cfg.espDist=v; refreshESP() end})
-ESPTab:AddToggle("espLoot", {Title="إظهار لوت اللاعبين", Default=cfg.espLoot, Callback=function(v) cfg.espLoot=v; refreshESP() end})
+makeToggle(ESPTab, "الدم", cfg.espHP, function(v) cfg.espHP=v; refreshESP() end)
+makeToggle(ESPTab, "الاسامي", cfg.espName, function(v) cfg.espName=v; refreshESP() end)
+makeToggle(ESPTab, "المسافه", cfg.espDist, function(v) cfg.espDist=v; refreshESP() end)
+makeToggle(ESPTab, "إظهار لوت اللاعبين", cfg.espLoot, function(v) cfg.espLoot=v; refreshESP() end)
 
 -- ===== الاعدادات =====
-SettingsTab:AddToggle("skipBox", {Title="تخطي الصندوق", Description="إخفاء أنيميشن الشراء", Default=cfg.skipBox, Callback=function(v) cfg.skipBox=v; if v then startSkip() else stopSkip() end})
-SettingsTab:AddButton({Title="حفظ الاعدادات", Callback=function()
+makeToggle(SetTab, "تخطي الصندوق", cfg.skipBox, function(v) cfg.skipBox=v; if v then startSkip() else stopSkip() end end)
+makeButton(SetTab, "حفظ الاعدادات", function()
     pcall(function() writefile(CFG_FILE, Http:JSONEncode(cfg)) end)
     notify("تم الحفظ", "تم حفظ الإعدادات")
-end})
-SettingsTab:AddButton({Title="إعادة دخول السيرفر", Callback=function()
+end)
+makeButton(SetTab, "إعادة دخول السيرفر", function()
     pcall(function()
         if #Players:GetPlayers() <= 1 then LP:Kick("Rejoining..."); task.wait(); Teleport:Teleport(game.PlaceId, LP)
         else Teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP) end
     end)
-end})
+end)
 
 -- ===== التشغيل التلقائي =====
 task.wait(1)
