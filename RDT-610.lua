@@ -1,15 +1,24 @@
 -- ============================================
--- BLOCK SPIN | RDT-610 [1/6]
+-- BLOCK SPIN | RDT-610 [Fluent] [1/6]
 -- ============================================
 
-local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua"))()
-local Win = WindUI:CreateWindow({ Title = "block spin | RDT-610", Author = "RDT Dev" })
+local ok, Fluent = pcall(function()
+    return loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/refs/heads/master/Library.lua"))()
+end)
+if not ok then
+    warn("RDT-610: فشل تحميل Fluent، تأكد من الإنترنت")
+    return
+end
 
-local MainTab = Win:Tab({ Title = "الرئيسية", Icon = "home" })
-local CarTab = Win:Tab({ Title = "السيارات", Icon = "car" })
-local FarmTab = Win:Tab({ Title = "التفريم", Icon = "coins" })
-local ESPTab = Win:Tab({ Title = "العرض", Icon = "eye" })
-local SettingsTab = Win:Tab({ Title = "اعدادات", Icon = "settings" })
+local Window = Fluent:CreateWindow({
+    Title = "block spin | RDT-610",
+    SubTitle = "by RDT Dev",
+    TabWidth = 160,
+    Size = UDim2.fromOffset(580, 460),
+    Acrylic = true,
+    Theme = "Dark",
+    MinimizeKey = Enum.KeyCode.RightControl
+})
 
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
@@ -24,29 +33,36 @@ local VUser = game:GetService("VirtualUser")
 
 local Send = RS:FindFirstChild("Send")
 local function fire(action, ...)
-    if Send then pcall(function() Send:FireServer(action, ...) end)
+    if Send then pcall(function() Send:FireServer(action, ...) end) end
 end
 
 local function notify(t, c)
-    pcall(function() Win:Notify({ Title = t, Content = c, Duration = 4 }) end)
+    pcall(function() Fluent:Notify({ Title = t, Content = c, Duration = 5 }) end)
 end
+
+local MainTab = Window:AddTab({ Title = "الرئيسية", Icon = "home" })
+local CarTab = Window:AddTab({ Title = "السيارات", Icon = "car" })
+local FarmTab = Window:AddTab({ Title = "التفريم", Icon = "coins" })
+local ESPTab = Window:AddTab({ Title = "العرض", Icon = "eye" })
+local SettingsTab = Window:AddTab({ Title = "اعدادات", Icon = "settings" })
 
 local CFG_FILE = "rdt610.json"
 local cfg = {
-    circleOn=false, circleSize=300, aimOn=false, speedOn=false, 
+    circleOn=false, circleSize=300, aimOn=false, speedOn=false,
     jumpOn=false, magnetOn=true, flyOn=false, noclipOn=false,
     killAuraOn=false, killRange=15, noRecoilOn=false,
     carFlyOn=false, carBumpOn=false, carNoclipOn=false, carRepairOn=false, carLockOn=false, carSpeed=50, flyH=0,
     autoATM=false, autoDep=false, autoJan=false, autoCook=false, autoFish=false, autoFarm=false, antiAFK=false,
     espHP=false, espName=false, espDist=false, espLoot=false, skipBox=false
 }
-
 pcall(function()
     if isfile and readfile and isfile(CFG_FILE) then
         local s = Http:JSONDecode(readfile(CFG_FILE))
         if type(s) == "table" then for k,v in pairs(s) do cfg[k]=v end end
     end
 end)
+
+notify("RDT-610 [1/6]", "الواجهة جاهزة")
 -- ============================================
 -- [2/6] Core Movement
 -- ============================================
@@ -114,7 +130,6 @@ local function togFly(v)
     local h = c:FindFirstChildOfClass("Humanoid")
     local r = c:FindFirstChild("HumanoidRootPart")
     if not h or not r then return end
-    
     if v then
         h.PlatformStand = true
         bv = Instance.new("BodyVelocity"); bv.MaxForce = Vector3.new(math.huge,math.huge,math.huge); bv.Velocity = Vector3.new(0,0,0); bv.Parent = r
@@ -140,106 +155,106 @@ RunService.RenderStepped:Connect(function()
     bv.Velocity = dir.Magnitude > 0 and dir.Unit * 60 or Vector3.new(0,0,0)
     bg.CFrame = cam.CFrame
 end)
-
 LP.CharacterAdded:Connect(function() if flyOn then togFly(false) end end)
+
+notify("RDT-610 [2/6]", "الحركة جاهزة")
 -- ============================================
 -- [3/6] Combat & Aimbot
 -- ============================================
 
 local rainbowColors = ColorSequence.new({
-    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
-    ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
-    ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
-    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 255)),
-    ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 0, 255)),
-    ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
-    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 0)),
+    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255,0,0)),
+    ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255,255,0)),
+    ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0,255,0)),
+    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0,255,255)),
+    ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0,0,255)),
+    ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255,0,255)),
+    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255,0,0)),
 })
 
 local circleGui, circleFrame, gradient, conn
 local function createCircle()
     if circleGui then return end
-    circleGui = Instance.new("ScreenGui"); circleGui.Name = "RainbowCircle"; circleGui.IgnoreGuiInset = true; circleGui.ResetOnSpawn = false
+    circleGui = Instance.new("ScreenGui"); circleGui.Name="RainbowCircle"; circleGui.IgnoreGuiInset=true; circleGui.ResetOnSpawn=false
     circleGui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
-    circleFrame = Instance.new("Frame"); circleFrame.AnchorPoint = Vector2.new(0.5, 0.5); circleFrame.Position = UDim2.fromScale(0.5, 0.5)
-    circleFrame.Size = UDim2.fromOffset(cfg.circleSize, cfg.circleSize); circleFrame.BackgroundTransparency = 1; circleFrame.Parent = circleGui
-    Instance.new("UICorner", circleFrame).CornerRadius = UDim.new(1, 0)
-    local stroke = Instance.new("UIStroke"); stroke.Thickness = 2; stroke.Color = Color3.new(1,1,1); stroke.Parent = circleFrame
-    gradient = Instance.new("UIGradient"); gradient.Color = rainbowColors; gradient.Parent = stroke
-    conn = RunService.RenderStepped:Connect(function(dt) gradient.Rotation = (gradient.Rotation + 60 * dt) % 360 end)
+    circleFrame = Instance.new("Frame"); circleFrame.AnchorPoint=Vector2.new(0.5,0.5); circleFrame.Position=UDim2.fromScale(0.5,0.5)
+    circleFrame.Size=UDim2.fromOffset(cfg.circleSize,cfg.circleSize); circleFrame.BackgroundTransparency=1; circleFrame.Parent=circleGui
+    Instance.new("UICorner", circleFrame).CornerRadius=UDim.new(1,0)
+    local stroke = Instance.new("UIStroke"); stroke.Thickness=2; stroke.Color=Color3.new(1,1,1); stroke.Parent=circleFrame
+    gradient = Instance.new("UIGradient"); gradient.Color=rainbowColors; gradient.Parent=stroke
+    conn = RunService.RenderStepped:Connect(function(dt) gradient.Rotation=(gradient.Rotation+60*dt)%360 end)
 end
 local function destroyCircle()
-    if conn then conn:Disconnect(); conn = nil end
+    if conn then conn:Disconnect(); conn=nil end
     if circleGui then circleGui:Destroy() end
     circleGui, circleFrame, gradient = nil, nil, nil
+end
+
+local whitelist = {}
+local function isWL(plr) return whitelist[plr]==true end
+local function toggleWL(plr)
+    whitelist[plr]=not whitelist[plr]
+    notify("Whitelist",(whitelist[plr] and "أضفت " or "أزلت ")..plr.Name)
 end
 
 local aimGui, aimLine, aimConn, aimGradient
 local aimTarget, aimEnabled, aimPredictedPos = nil, false, nil
 local maxDistance = 500
-local whitelist = {}
 
 local function getTarget()
     local cam = workspace.CurrentCamera
     local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
     if not cam or not myRoot then return nil end
-    local center = cam.ViewportSize / 2
-    local radius = cfg.circleSize / 2
-    local bestPoint, bestDist, bestPlr, bestWorld = nil, maxDistance, nil, nil
+    local center = cam.ViewportSize/2
+    local radius = cfg.circleSize/2
+    local bp, bd, bl, bw = nil, maxDistance, nil, nil
     for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LP and plr.Character and not whitelist[plr] then
+        if plr~=LP and plr.Character and not isWL(plr) then
             local head = plr.Character:FindFirstChild("Head")
             local hum = plr.Character:FindFirstChildOfClass("Humanoid")
-            if head and hum and hum.Health > 0 then
+            if head and hum and hum.Health>0 then
                 local dist = (head.Position - myRoot.Position).Magnitude
-                if dist <= maxDistance and dist < bestDist then
+                if dist<=maxDistance and dist<bd then
                     local root = plr.Character:FindFirstChild("HumanoidRootPart")
                     local vel = root and root.AssemblyLinearVelocity or Vector3.zero
-                    local predicted = head.Position + vel * (dist / 1000)
+                    local predicted = head.Position + vel*(dist/1000)
                     local pos, onScreen = cam:WorldToViewportPoint(predicted)
-                    if onScreen and pos.Z > 0 then
-                        local p = Vector2.new(pos.X, pos.Y)
-                        if (p - center).Magnitude <= radius then
-                            bestPoint, bestDist, bestPlr, bestWorld = p, dist, plr, predicted
-                        end
+                    if onScreen and pos.Z>0 then
+                        local p = Vector2.new(pos.X,pos.Y)
+                        if (p-center).Magnitude<=radius then bp,bd,bl,bw = p,dist,plr,predicted end
                     end
                 end
             end
         end
     end
-    return bestPoint, center, bestPlr, bestWorld
+    return bp, center, bl, bw
 end
 
 local function startAim()
     aimEnabled = true
     if aimGui then return end
-    aimGui = Instance.new("ScreenGui"); aimGui.Name = "RainbowAimLine"; aimGui.IgnoreGuiInset = true; aimGui.ResetOnSpawn = false
+    aimGui = Instance.new("ScreenGui"); aimGui.Name="RainbowAimLine"; aimGui.IgnoreGuiInset=true; aimGui.ResetOnSpawn=false
     aimGui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
-    aimLine = Instance.new("Frame"); aimLine.AnchorPoint = Vector2.new(0.5, 0.5); aimLine.BorderSizePixel = 0; aimLine.Visible = false; aimLine.Parent = aimGui
-    aimGradient = Instance.new("UIGradient"); aimGradient.Color = rainbowColors; aimGradient.Parent = aimLine
+    aimLine = Instance.new("Frame"); aimLine.AnchorPoint=Vector2.new(0.5,0.5); aimLine.BorderSizePixel=0; aimLine.Visible=false; aimLine.Parent=aimGui
+    aimGradient = Instance.new("UIGradient"); aimGradient.Color=rainbowColors; aimGradient.Parent=aimLine
     aimConn = RunService.RenderStepped:Connect(function()
-        local target, center, plr, worldPos = getTarget()
+        local target, center, plr, wp = getTarget()
         if target then
             local delta = target - center
-            local len = delta.Magnitude
-            aimLine.Size = UDim2.fromOffset(len, 2)
-            aimLine.Position = UDim2.fromOffset(center.X + delta.X/2, center.Y + delta.Y/2)
+            aimLine.Size = UDim2.fromOffset(delta.Magnitude, 2)
+            aimLine.Position = UDim2.fromOffset(center.X+delta.X/2, center.Y+delta.Y/2)
             aimLine.Rotation = math.deg(math.atan2(delta.Y, delta.X))
             aimLine.Visible = true
             aimGradient.Rotation = aimLine.Rotation
-            aimTarget = plr
-            aimPredictedPos = worldPos
+            aimTarget = plr; aimPredictedPos = wp
         else
-            aimLine.Visible = false
-            aimTarget = nil
-            aimPredictedPos = nil
+            aimLine.Visible=false; aimTarget=nil; aimPredictedPos=nil
         end
     end)
 end
-
 local function stopAim()
-    aimEnabled = false
-    if aimConn then aimConn:Disconnect(); aimConn = nil end
+    aimEnabled=false
+    if aimConn then aimConn:Disconnect(); aimConn=nil end
     if aimGui then aimGui:Destroy() end
     aimGui, aimLine, aimGradient, aimTarget = nil, nil, nil, nil
 end
@@ -249,7 +264,7 @@ UIS.InputBegan:Connect(function(input, processed)
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
         local cam = workspace.CurrentCamera
         if cam then cam.CFrame = CFrame.new(cam.CFrame.Position, aimPredictedPos) end
-        if aimTarget then fire("Attack", aimTarget, {Damage = 35, Type = "Melee"}) end
+        if aimTarget then fire("Attack", aimTarget, {Damage=35, Type="Melee"}) end
     end
 end)
 
@@ -259,29 +274,30 @@ local function startCombat()
     combatConn = RunService.Heartbeat:Connect(function()
         local c = LP.Character; if not c then return end
         local r = c:FindFirstChild("HumanoidRootPart"); if not r then return end
-        
         if cfg.killAuraOn then
             for _, plr in ipairs(Players:GetPlayers()) do
-                if plr ~= LP and plr.Character and not whitelist[plr] then
+                if plr~=LP and plr.Character and not isWL(plr) then
                     local pr = plr.Character:FindFirstChild("HumanoidRootPart")
                     local ph = plr.Character:FindFirstChildOfClass("Humanoid")
-                    if pr and ph and ph.Health > 0 and (pr.Position - r.Position).Magnitude <= cfg.killRange then
-                        fire("Attack", plr, {Damage = 35, Type = "Melee"})
+                    if pr and ph and ph.Health>0 and (pr.Position-r.Position).Magnitude<=cfg.killRange then
+                        fire("Attack", plr, {Damage=35, Type="Melee"})
                     end
                 end
             end
         end
-        
         if cfg.noRecoilOn then fire("SetRecoil", 0) end
     end)
 end
 local function stopCombat()
-    if combatConn then combatConn:Disconnect(); combatConn = nil end
+    if combatConn then combatConn:Disconnect(); combatConn=nil end
 end
+
+notify("RDT-610 [3/6]", "القتال جاهز")
 -- ============================================
 -- [4/6] NoClip & Vehicles
 -- ============================================
 
+-- ===== Underground Panel (NoClip) =====
 local depth = 20
 local undergroundOn = false
 local savedCFrame, baseY, noclipConn, lockConn, savedCollide = nil, nil, nil, nil, {}
@@ -347,38 +363,38 @@ end
 local function round(obj, r) local c = Instance.new("UICorner"); c.CornerRadius = r or UDim.new(0,8); c.Parent = obj end
 local function createDistPanel()
     if distGui then return end
-    distGui = Instance.new("ScreenGui"); distGui.Name = "DepthPanel"; distGui.IgnoreGuiInset = true; distGui.ResetOnSpawn = false
+    distGui = Instance.new("ScreenGui"); distGui.Name="DepthPanel"; distGui.IgnoreGuiInset=true; distGui.ResetOnSpawn=false
     distGui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
-    distPanel = Instance.new("Frame"); distPanel.Size = UDim2.fromOffset(320,217); distPanel.Position = UDim2.fromScale(0.042,0.162)
-    distPanel.BackgroundColor3 = Color3.fromRGB(22,22,30); distPanel.BorderSizePixel = 0; distPanel.Parent = distGui; round(distPanel, UDim.new(0,20))
+    distPanel = Instance.new("Frame"); distPanel.Size=UDim2.fromOffset(320,217); distPanel.Position=UDim2.fromScale(0.042,0.162)
+    distPanel.BackgroundColor3=Color3.fromRGB(22,22,30); distPanel.BorderSizePixel=0; distPanel.Parent=distGui; round(distPanel, UDim.new(0,20))
     local uiScale = Instance.new("UIScale"); uiScale.Parent = distPanel
     local function applyScale() local cam = workspace.CurrentCamera; if cam then uiScale.Scale = (cam.ViewportSize.X * 0.247) / 320 end end
     applyScale(); local scaleCam = workspace.CurrentCamera
     if scaleCam then track(scaleCam:GetPropertyChangedSignal("ViewportSize"):Connect(applyScale)) end
-    local panelStroke = Instance.new("UIStroke"); panelStroke.Thickness = 1; panelStroke.Color = Color3.fromRGB(255,255,255); panelStroke.Transparency = 0.75; panelStroke.Parent = distPanel
-    local titleBar = Instance.new("Frame"); titleBar.Position = UDim2.fromOffset(6,6); titleBar.Size = UDim2.new(1,-12,0,28)
-    titleBar.BackgroundColor3 = Color3.fromRGB(36,36,50); titleBar.BorderSizePixel = 0; titleBar.Active = true; titleBar.Parent = distPanel; round(titleBar, UDim.new(1,0))
-    local title = Instance.new("TextLabel"); title.BackgroundTransparency = 1; title.Size = UDim2.fromScale(1,1)
-    title.Font = Enum.Font.GothamBold; title.TextSize = 14; title.TextColor3 = Color3.new(1,1,1)
-    title.Text = "تحديد المسافه  ·  اسحب من هنا"; title.Parent = titleBar
+    local panelStroke = Instance.new("UIStroke"); panelStroke.Thickness=1; panelStroke.Color=Color3.fromRGB(255,255,255); panelStroke.Transparency=0.75; panelStroke.Parent=distPanel
+    local titleBar = Instance.new("Frame"); titleBar.Position=UDim2.fromOffset(6,6); titleBar.Size=UDim2.new(1,-12,0,28)
+    titleBar.BackgroundColor3=Color3.fromRGB(36,36,50); titleBar.BorderSizePixel=0; titleBar.Active=true; titleBar.Parent=distPanel; round(titleBar, UDim.new(1,0))
+    local title = Instance.new("TextLabel"); title.BackgroundTransparency=1; title.Size=UDim2.fromScale(1,1)
+    title.Font=Enum.Font.GothamBold; title.TextSize=14; title.TextColor3=Color3.new(1,1,1)
+    title.Text="تحديد المسافه  ·  اسحب من هنا"; title.Parent=titleBar
     makeDraggable(titleBar, distPanel)
-    local info = Instance.new("TextLabel"); info.BackgroundTransparency = 1; info.Position = UDim2.fromOffset(16,42)
-    info.Size = UDim2.fromOffset(220,40); info.Font = Enum.Font.Gotham; info.TextSize = 14; info.TextWrapped = true
-    info.TextXAlignment = Enum.TextXAlignment.Right; info.TextColor3 = Color3.fromRGB(190,195,215)
-    info.Text = "المسافه تحت الارض من 0 الى 100"; info.Parent = distPanel
-    readout = Instance.new("TextLabel"); readout.Position = UDim2.fromOffset(252,42); readout.Size = UDim2.fromOffset(52,40)
-    readout.BackgroundColor3 = Color3.fromRGB(40,40,56); readout.BorderSizePixel = 0; readout.Font = Enum.Font.GothamBold
-    readout.TextSize = 20; readout.TextColor3 = Color3.new(1,1,1); readout.Parent = distPanel; round(readout, UDim.new(0,16))
-    local slider = Instance.new("Frame"); slider.Position = UDim2.fromOffset(16,108); slider.Size = UDim2.fromOffset(288,24)
-    slider.BackgroundTransparency = 1; slider.Active = true; slider.Parent = distPanel
-    local line = Instance.new("Frame"); line.AnchorPoint = Vector2.new(0,0.5); line.Position = UDim2.new(0,0,0.5,0)
-    line.Size = UDim2.new(1,0,0,8); line.BackgroundColor3 = Color3.fromRGB(50,50,66); line.BorderSizePixel = 0
-    line.Parent = slider; round(line, UDim.new(1,0))
-    fill = Instance.new("Frame"); fill.Size = UDim2.new(depth/100,0,1,0)
-    fill.BackgroundColor3 = Color3.fromRGB(90,120,255); fill.BorderSizePixel = 0; fill.Parent = line; round(fill, UDim.new(1,0))
-    knob = Instance.new("Frame"); knob.AnchorPoint = Vector2.new(0.5,0.5); knob.Size = UDim2.fromOffset(22,22)
-    knob.Position = UDim2.new(depth/100,0,0.5,0); knob.BackgroundColor3 = Color3.new(1,1,1); knob.BorderSizePixel = 0
-    knob.ZIndex = 2; knob.Parent = slider; round(knob, UDim.new(1,0))
+    local info = Instance.new("TextLabel"); info.BackgroundTransparency=1; info.Position=UDim2.fromOffset(16,42)
+    info.Size=UDim2.fromOffset(220,40); info.Font=Enum.Font.Gotham; info.TextSize=14; info.TextWrapped=true
+    info.TextXAlignment=Enum.TextXAlignment.Right; info.TextColor3=Color3.fromRGB(190,195,215)
+    info.Text="المسافه تحت الارض من 0 الى 100"; info.Parent=distPanel
+    readout = Instance.new("TextLabel"); readout.Position=UDim2.fromOffset(252,42); readout.Size=UDim2.fromOffset(52,40)
+    readout.BackgroundColor3=Color3.fromRGB(40,40,56); readout.BorderSizePixel=0; readout.Font=Enum.Font.GothamBold
+    readout.TextSize=20; readout.TextColor3=Color3.new(1,1,1); readout.Parent=distPanel; round(readout, UDim.new(0,16))
+    local slider = Instance.new("Frame"); slider.Position=UDim2.fromOffset(16,108); slider.Size=UDim2.fromOffset(288,24)
+    slider.BackgroundTransparency=1; slider.Active=true; slider.Parent=distPanel
+    local line = Instance.new("Frame"); line.AnchorPoint=Vector2.new(0,0.5); line.Position=UDim2.new(0,0,0.5,0)
+    line.Size=UDim2.new(1,0,0,8); line.BackgroundColor3=Color3.fromRGB(50,50,66); line.BorderSizePixel=0
+    line.Parent=slider; round(line, UDim.new(1,0))
+    fill = Instance.new("Frame"); fill.Size=UDim2.new(depth/100,0,1,0)
+    fill.BackgroundColor3=Color3.fromRGB(90,120,255); fill.BorderSizePixel=0; fill.Parent=line; round(fill, UDim.new(1,0))
+    knob = Instance.new("Frame"); knob.AnchorPoint=Vector2.new(0.5,0.5); knob.Size=UDim2.fromOffset(22,22)
+    knob.Position=UDim2.new(depth/100,0,0.5,0); knob.BackgroundColor3=Color3.new(1,1,1); knob.BorderSizePixel=0
+    knob.ZIndex=2; knob.Parent=slider; round(knob, UDim.new(1,0))
     local sliding = false
     local function setFromX(x) local rel = math.clamp((x - slider.AbsolutePosition.X) / slider.AbsoluteSize.X, 0, 1); setDepth(rel * 100) end
     slider.InputBegan:Connect(function(input)
@@ -392,14 +408,14 @@ local function createDistPanel()
             setFromX(input.Position.X)
         end
     end))
-    statusLbl = Instance.new("TextLabel"); statusLbl.BackgroundTransparency = 1; statusLbl.Position = UDim2.fromOffset(16,156)
-    statusLbl.Size = UDim2.fromOffset(220,44); statusLbl.Font = Enum.Font.GothamBold; statusLbl.TextSize = 15
-    statusLbl.TextXAlignment = Enum.TextXAlignment.Right; statusLbl.TextColor3 = Color3.new(1,1,1); statusLbl.Parent = distPanel
-    circleBtn = Instance.new("TextButton"); circleBtn.Position = UDim2.fromOffset(248,164); circleBtn.Size = UDim2.fromOffset(56,28)
-    circleBtn.AutoButtonColor = false; circleBtn.BorderSizePixel = 0; circleBtn.Text = ""; circleBtn.Parent = distPanel; round(circleBtn, UDim.new(1,0))
-    switchKnob = Instance.new("Frame"); switchKnob.AnchorPoint = Vector2.new(0,0.5); switchKnob.Position = UDim2.new(0,3,0.5,0)
-    switchKnob.Size = UDim2.fromOffset(22,22); switchKnob.BackgroundColor3 = Color3.new(1,1,1); switchKnob.BorderSizePixel = 0
-    switchKnob.Parent = circleBtn; round(switchKnob, UDim.new(1,0))
+    statusLbl = Instance.new("TextLabel"); statusLbl.BackgroundTransparency=1; statusLbl.Position=UDim2.fromOffset(16,156)
+    statusLbl.Size=UDim2.fromOffset(220,44); statusLbl.Font=Enum.Font.GothamBold; statusLbl.TextSize=15
+    statusLbl.TextXAlignment=Enum.TextXAlignment.Right; statusLbl.TextColor3=Color3.new(1,1,1); statusLbl.Parent=distPanel
+    circleBtn = Instance.new("TextButton"); circleBtn.Position=UDim2.fromOffset(248,164); circleBtn.Size=UDim2.fromOffset(56,28)
+    circleBtn.AutoButtonColor=false; circleBtn.BorderSizePixel=0; circleBtn.Text=""; circleBtn.Parent=distPanel; round(circleBtn, UDim.new(1,0))
+    switchKnob = Instance.new("Frame"); switchKnob.AnchorPoint=Vector2.new(0,0.5); switchKnob.Position=UDim2.new(0,3,0.5,0)
+    switchKnob.Size=UDim2.fromOffset(22,22); switchKnob.BackgroundColor3=Color3.new(1,1,1); switchKnob.BorderSizePixel=0
+    switchKnob.Parent=circleBtn; round(switchKnob, UDim.new(1,0))
     circleBtn.MouseButton1Click:Connect(function()
         if undergroundOn then stopUnderground(true) else startUnderground() end
         updateDistUI()
@@ -415,6 +431,7 @@ local function destroyDistPanel()
 end
 LP.CharacterAdded:Connect(function() if undergroundOn then stopUnderground(false) end end)
 
+-- ===== السيارات =====
 local carConn
 local function findVehicle()
     local c = LP.Character
@@ -433,7 +450,7 @@ local function startCar()
         if cfg.carBumpOn then
             local p = s.Position
             for _, plr in ipairs(Players:GetPlayers()) do
-                if plr ~= LP and plr.Character and not whitelist[plr] then
+                if plr~=LP and plr.Character and not whitelist[plr] then
                     local pr = plr.Character:FindFirstChild("HumanoidRootPart")
                     if pr and (pr.Position - p).Magnitude < 10 then
                         pr.CFrame = pr.CFrame + (pr.Position - p).Unit * 5
@@ -463,10 +480,13 @@ local function summonCar()
     fire("RequestVehicle", {Position = r.Position, Rotation = r.Orientation.Y})
     notify("استدعاء السيارة", "تم إرسال الطلب!")
 end
+
+notify("RDT-610 [4/6]", "NoClip + السيارات جاهزة")
 -- ============================================
--- [5/6] Farming & ESP
+-- [5/6] Farming & ESP & SkipBox
 -- ============================================
 
+-- ===== التفريم =====
 local farmConn, lastAction = nil, 0
 local function findATM()
     local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
@@ -512,7 +532,6 @@ local function startFarm()
         lastAction = os.clock()
         local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
         if not r then return end
-        
         if cfg.autoATM then
             local a, d = findATM()
             if a and d < 50 then
@@ -527,7 +546,6 @@ local function startFarm()
             end
         end
         if cfg.autoDep then fire("DepositMoney") end
-        
         local jobs = {{n="janitor",e=cfg.autoJan}, {n="cook",e=cfg.autoCook}, {n="fishing",e=cfg.autoFish}, {n="farming",e=cfg.autoFarm}}
         for _, j in ipairs(jobs) do
             if j.e then
@@ -562,31 +580,32 @@ local function serverHop()
     end
 end
 
+-- ===== ESP =====
 local espObjs = {}
 local espConn
 local function createESP(plr)
-    local top = Instance.new("BillboardGui"); top.Name = "ESP_"..plr.Name; top.AlwaysOnTop = true
-    top.Size = UDim2.fromOffset(200,80); top.StudsOffset = Vector3.new(0,3,0); top.MaxDistance = 2000
-    top.Enabled = false; top.Parent = (gethui and gethui()) or game:GetService("CoreGui")
-    local name = Instance.new("TextLabel"); name.BackgroundTransparency = 1; name.Size = UDim2.new(1,0,0,20)
-    name.Font = Enum.Font.GothamBold; name.TextSize = 14; name.TextColor3 = Color3.new(1,1,1)
-    name.TextStrokeTransparency = 0.3; name.Text = plr.Name; name.Parent = top
-    local hb = Instance.new("Frame"); hb.Size = UDim2.new(1,0,0,8); hb.Position = UDim2.new(0,0,0,22)
-    hb.BackgroundColor3 = Color3.fromRGB(50,50,50); hb.Parent = top; Instance.new("UICorner", hb).CornerRadius = UDim.new(0,4)
-    local hf = Instance.new("Frame"); hf.Size = UDim2.new(1,0,1,0); hf.BackgroundColor3 = Color3.fromRGB(0,255,0)
-    hf.Parent = hb; Instance.new("UICorner", hf).CornerRadius = UDim.new(0,4)
-    local dl = Instance.new("TextLabel"); dl.BackgroundTransparency = 1; dl.Size = UDim2.new(1,0,0,18)
-    dl.Position = UDim2.new(0,0,0,32); dl.Font = Enum.Font.GothamBold; dl.TextSize = 12
-    dl.TextColor3 = Color3.fromRGB(200,200,200); dl.TextStrokeTransparency = 0.3; dl.Text = ""; dl.Parent = top
-    local ll = Instance.new("TextLabel"); ll.BackgroundTransparency = 1; ll.Size = UDim2.new(1,0,0,20)
-    ll.Position = UDim2.new(0,0,0,52); ll.Font = Enum.Font.GothamBold; ll.TextSize = 11
-    ll.TextColor3 = Color3.fromRGB(255,200,100); ll.TextStrokeTransparency = 0.3; ll.Text = ""; ll.Parent = top
+    local top = Instance.new("BillboardGui"); top.Name="ESP_"..plr.Name; top.AlwaysOnTop=true
+    top.Size=UDim2.fromOffset(200,80); top.StudsOffset=Vector3.new(0,3,0); top.MaxDistance=2000
+    top.Enabled=false; top.Parent=(gethui and gethui()) or game:GetService("CoreGui")
+    local name = Instance.new("TextLabel"); name.BackgroundTransparency=1; name.Size=UDim2.new(1,0,0,20)
+    name.Font=Enum.Font.GothamBold; name.TextSize=14; name.TextColor3=Color3.new(1,1,1)
+    name.TextStrokeTransparency=0.3; name.Text=plr.Name; name.Parent=top
+    local hb = Instance.new("Frame"); hb.Size=UDim2.new(1,0,0,8); hb.Position=UDim2.new(0,0,0,22)
+    hb.BackgroundColor3=Color3.fromRGB(50,50,50); hb.Parent=top; Instance.new("UICorner", hb).CornerRadius=UDim.new(0,4)
+    local hf = Instance.new("Frame"); hf.Size=UDim2.new(1,0,1,0); hf.BackgroundColor3=Color3.fromRGB(0,255,0)
+    hf.Parent=hb; Instance.new("UICorner", hf).CornerRadius=UDim.new(0,4)
+    local dl = Instance.new("TextLabel"); dl.BackgroundTransparency=1; dl.Size=UDim2.new(1,0,0,18)
+    dl.Position=UDim2.new(0,0,0,32); dl.Font=Enum.Font.GothamBold; dl.TextSize=12
+    dl.TextColor3=Color3.fromRGB(200,200,200); dl.TextStrokeTransparency=0.3; dl.Text=""; dl.Parent=top
+    local ll = Instance.new("TextLabel"); ll.BackgroundTransparency=1; ll.Size=UDim2.new(1,0,0,20)
+    ll.Position=UDim2.new(0,0,0,52); ll.Font=Enum.Font.GothamBold; ll.TextSize=11
+    ll.TextColor3=Color3.fromRGB(255,200,100); ll.TextStrokeTransparency=0.3; ll.Text=""; ll.Parent=top
     return {top=top, name=name, hf=hf, dl=dl, ll=ll}
 end
 local function updateESP()
     local myR = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
     for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LP then
+        if plr~=LP then
             local c = plr.Character
             local h = c and c:FindFirstChild("Head")
             local r = c and c:FindFirstChild("HumanoidRootPart")
@@ -630,6 +649,7 @@ Players.PlayerRemoving:Connect(function(plr)
     local e = espObjs[plr]; if e then e.top:Destroy(); espObjs[plr] = nil end
 end)
 
+-- ===== تخطي الصندوق =====
 local skipConn
 local function startSkip()
     if skipConn then return end
@@ -648,66 +668,75 @@ end
 local function stopSkip()
     if skipConn then skipConn:Disconnect(); skipConn = nil end
 end
+
+notify("RDT-610 [5/6]", "التفريم + ESP جاهز")
 -- ============================================
--- [6/6] UI Bindings
+-- [6/6] UI Bindings + Auto-Start
 -- ============================================
 
-MainTab:Toggle({ Title = "دائره قوس قزح", Value = cfg.circleOn, Callback = function(v) cfg.circleOn = v; if v then createCircle() else destroyCircle() end end })
-MainTab:Slider({ Title = "حجم الدائرة", Value = { Min = 150, Max = 900, Default = cfg.circleSize }, Callback = function(v) cfg.circleSize = v; if circleFrame then circleFrame.Size = UDim2.fromOffset(v, v) end end })
-MainTab:Toggle({ Title = "aimbot", Desc = "خيط قوس قزح + تصويب", Value = cfg.aimOn, Callback = function(v) cfg.aimOn = v; if v then startAim() else stopAim() end end })
-MainTab:Toggle({ Title = "السرعه الخارقه", Value = cfg.speedOn, Callback = function(v) cfg.speedOn = v; if v then togSpeed(true) else togSpeed(false) end end })
-MainTab:Toggle({ Title = "النط القوي", Value = cfg.jumpOn, Callback = function(v) cfg.jumpOn = v; if v then togJump(true) else togJump(false) end end })
-MainTab:Toggle({ Title = "طيران اللاعب", Desc = "WASD + Space + Shift", Value = cfg.flyOn, Callback = function(v) cfg.flyOn = v; togFly(v) end end })
-MainTab:Toggle({ Title = "تحديد المسافه", Value = cfg.noclipOn, Callback = function(v) cfg.noclipOn = v; if v then createDistPanel() else destroyDistPanel() end end })
-MainTab:Toggle({ Title = "Kill Aura", Value = cfg.killAuraOn, Callback = function(v) cfg.killAuraOn = v; if v then startCombat() else stopCombat() end end })
-MainTab:Slider({ Title = "مدى Kill Aura", Value = { Min = 5, Max = 50, Default = cfg.killRange }, Callback = function(v) cfg.killRange = v end })
-MainTab:Toggle({ Title = "منع ارتداد السلاح", Value = cfg.noRecoilOn, Callback = function(v) cfg.noRecoilOn = v; if v then startCombat() else stopCombat() end end })
+-- ===== الرئيسية =====
+MainTab:AddToggle("circleOn", {Title="دائره قوس قزح", Default=cfg.circleOn, Callback=function(v) cfg.circleOn=v; if v then createCircle() else destroyCircle() end end})
+MainTab:AddSlider("circleSize", {Title="حجم الدائرة", Min=150, Max=900, Default=cfg.circleSize, Callback=function(v) cfg.circleSize=v; if circleFrame then circleFrame.Size=UDim2.fromOffset(v,v) end end})
+MainTab:AddToggle("aimOn", {Title="aimbot", Description="خيط قوس قزح + تصويب", Default=cfg.aimOn, Callback=function(v) cfg.aimOn=v; if v then startAim() else stopAim() end end})
+MainTab:AddToggle("speedOn", {Title="السرعه الخارقه", Default=cfg.speedOn, Callback=function(v) cfg.speedOn=v; if v then togSpeed(true) else togSpeed(false) end end})
+MainTab:AddToggle("jumpOn", {Title="النط القوي", Default=cfg.jumpOn, Callback=function(v) cfg.jumpOn=v; if v then togJump(true) else togJump(false) end end})
+MainTab:AddToggle("flyOn", {Title="طيران اللاعب", Description="WASD + Space + Shift", Default=cfg.flyOn, Callback=function(v) cfg.flyOn=v; togFly(v) end})
+MainTab:AddToggle("noclipOn", {Title="تحديد المسافه", Default=cfg.noclipOn, Callback=function(v) cfg.noclipOn=v; if v then createDistPanel() else destroyDistPanel() end})
+MainTab:AddToggle("killAuraOn", {Title="Kill Aura", Default=cfg.killAuraOn, Callback=function(v) cfg.killAuraOn=v; if v then startCombat() else stopCombat() end})
+MainTab:AddSlider("killRange", {Title="مدى Kill Aura", Min=5, Max=50, Default=cfg.killRange, Callback=function(v) cfg.killRange=v end})
+MainTab:AddToggle("noRecoilOn", {Title="منع ارتداد السلاح", Default=cfg.noRecoilOn, Callback=function(v) cfg.noRecoilOn=v; if v then startCombat() else stopCombat() end})
 
+-- Whitelist
+local wlSection = MainTab:AddSection("القائمة البيضاء (استثناء)")
 for _, plr in ipairs(Players:GetPlayers()) do
-    if plr ~= LP then
-        MainTab:Button({ Title = "استثناء: "..plr.Name, Callback = function() whitelist[plr] = not whitelist[plr]; notify("Whitelist", (whitelist[plr] and "تمت إضافة " or "تمت إزالة ")..plr.Name) end })
+    if plr~=LP then
+        wlSection:AddButton({Title="استثناء: "..plr.Name, Callback=function() toggleWL(plr) end})
     end
 end
 Players.PlayerAdded:Connect(function(plr)
-    MainTab:Button({ Title = "استثناء: "..plr.Name, Callback = function() whitelist[plr] = not whitelist[plr]; notify("Whitelist", (whitelist[plr] and "تمت إضافة " or "تمت إزالة ")..plr.Name) end })
+    wlSection:AddButton({Title="استثناء: "..plr.Name, Callback=function() toggleWL(plr) end})
 end)
 
-CarTab:Toggle({ Title = "Fly Vehicle", Value = cfg.carFlyOn, Callback = function(v) cfg.carFlyOn = v; if v then startCar() else stopCar() end end })
-CarTab:Slider({ Title = "Fly Height", Value = { Min = -50, Max = 100, Default = cfg.flyH }, Callback = function(v) cfg.flyH = v end })
-CarTab:Toggle({ Title = "Car Bump Aura", Value = cfg.carBumpOn, Callback = function(v) cfg.carBumpOn = v; if v then startCar() else stopCar() end end })
-CarTab:Toggle({ Title = "Car Noclip", Value = cfg.carNoclipOn, Callback = function(v) cfg.carNoclipOn = v; if v then startCar() else stopCar() end end })
-CarTab:Toggle({ Title = "Auto Lock", Value = cfg.carLockOn, Callback = function(v) cfg.carLockOn = v; if v then startCar() else stopCar() end end })
-CarTab:Toggle({ Title = "Auto Repair", Value = cfg.carRepairOn, Callback = function(v) cfg.carRepairOn = v; if v then startCar() else stopCar() end end })
-CarTab:Slider({ Title = "تحديد السرعة", Value = { Min = 20, Max = 200, Default = cfg.carSpeed }, Callback = function(v) cfg.carSpeed = v end })
-CarTab:Button({ Title = "استدعاء السيارة", Callback = function() summonCar() end })
+-- ===== السيارات =====
+CarTab:AddToggle("carFlyOn", {Title="Fly Vehicle", Default=cfg.carFlyOn, Callback=function(v) cfg.carFlyOn=v; if v then startCar() else stopCar() end})
+CarTab:AddSlider("flyH", {Title="Fly Height", Min=-50, Max=100, Default=cfg.flyH, Callback=function(v) cfg.flyH=v end})
+CarTab:AddToggle("carBumpOn", {Title="Car Bump Aura", Description="صد اللاعبين القريبين", Default=cfg.carBumpOn, Callback=function(v) cfg.carBumpOn=v; if v then startCar() else stopCar() end})
+CarTab:AddToggle("carNoclipOn", {Title="Car Noclip", Description="اختراق السيارة للجدران", Default=cfg.carNoclipOn, Callback=function(v) cfg.carNoclipOn=v; if v then startCar() else stopCar() end})
+CarTab:AddToggle("carLockOn", {Title="Auto Lock", Default=cfg.carLockOn, Callback=function(v) cfg.carLockOn=v; if v then startCar() else stopCar() end})
+CarTab:AddToggle("carRepairOn", {Title="Auto Repair", Description="إصلاح تلقائي عند 50% HP", Default=cfg.carRepairOn, Callback=function(v) cfg.carRepairOn=v; if v then startCar() else stopCar() end})
+CarTab:AddSlider("carSpeed", {Title="تحديد السرعة", Min=20, Max=200, Default=cfg.carSpeed, Callback=function(v) cfg.carSpeed=v end})
+CarTab:AddButton({Title="استدعاء السيارة", Callback=function() summonCar() end})
 
-FarmTab:Toggle({ Title = "Auto ATM", Value = cfg.autoATM, Callback = function(v) cfg.autoATM = v; if v then startFarm() else stopFarm() end end })
-FarmTab:Toggle({ Title = "Auto Deposit", Value = cfg.autoDep, Callback = function(v) cfg.autoDep = v; if v then startFarm() else stopFarm() end end })
-FarmTab:Toggle({ Title = "Auto Janitor", Value = cfg.autoJan, Callback = function(v) cfg.autoJan = v; if v then startFarm() else stopFarm() end end })
-FarmTab:Toggle({ Title = "Auto Cook", Value = cfg.autoCook, Callback = function(v) cfg.autoCook = v; if v then startFarm() else stopFarm() end end })
-FarmTab:Toggle({ Title = "Auto Fishing", Value = cfg.autoFish, Callback = function(v) cfg.autoFish = v; if v then startFarm() else stopFarm() end end })
-FarmTab:Toggle({ Title = "Auto Farming", Value = cfg.autoFarm, Callback = function(v) cfg.autoFarm = v; if v then startFarm() else stopFarm() end end })
-FarmTab:Toggle({ Title = "Anti-AFK", Value = cfg.antiAFK, Callback = function(v) cfg.antiAFK = v; if v then startFarm() else stopFarm() end end })
-FarmTab:Button({ Title = "Server Hop", Callback = function() serverHop() end })
+-- ===== التفريم =====
+FarmTab:AddToggle("autoATM", {Title="Auto ATM", Default=cfg.autoATM, Callback=function(v) cfg.autoATM=v; if v then startFarm() else stopFarm() end})
+FarmTab:AddToggle("autoDep", {Title="Auto Deposit", Default=cfg.autoDep, Callback=function(v) cfg.autoDep=v; if v then startFarm() else stopFarm() end})
+FarmTab:AddToggle("autoJan", {Title="Auto Janitor", Default=cfg.autoJan, Callback=function(v) cfg.autoJan=v; if v then startFarm() else stopFarm() end})
+FarmTab:AddToggle("autoCook", {Title="Auto Cook", Default=cfg.autoCook, Callback=function(v) cfg.autoCook=v; if v then startFarm() else stopFarm() end})
+FarmTab:AddToggle("autoFish", {Title="Auto Fishing", Default=cfg.autoFish, Callback=function(v) cfg.autoFish=v; if v then startFarm() else stopFarm() end})
+FarmTab:AddToggle("autoFarm", {Title="Auto Farming", Default=cfg.autoFarm, Callback=function(v) cfg.autoFarm=v; if v then startFarm() else stopFarm() end})
+FarmTab:AddToggle("antiAFK", {Title="Anti-AFK", Default=cfg.antiAFK, Callback=function(v) cfg.antiAFK=v; if v then startFarm() else stopFarm() end})
+FarmTab:AddButton({Title="Server Hop", Callback=function() serverHop() end})
 
-ESPTab:Toggle({ Title = "الدم", Value = cfg.espHP, Callback = function(v) cfg.espHP = v; refreshESP() end })
-ESPTab:Toggle({ Title = "الاسامي", Value = cfg.espName, Callback = function(v) cfg.espName = v; refreshESP() end })
-ESPTab:Toggle({ Title = "المسافه", Value = cfg.espDist, Callback = function(v) cfg.espDist = v; refreshESP() end })
-ESPTab:Toggle({ Title = "إظهار لوت اللاعبين", Value = cfg.espLoot, Callback = function(v) cfg.espLoot = v; refreshESP() end })
+-- ===== العرض =====
+ESPTab:AddToggle("espHP", {Title="الدم", Default=cfg.espHP, Callback=function(v) cfg.espHP=v; refreshESP() end})
+ESPTab:AddToggle("espName", {Title="الاسامي", Default=cfg.espName, Callback=function(v) cfg.espName=v; refreshESP() end})
+ESPTab:AddToggle("espDist", {Title="المسافه", Default=cfg.espDist, Callback=function(v) cfg.espDist=v; refreshESP() end})
+ESPTab:AddToggle("espLoot", {Title="إظهار لوت اللاعبين", Default=cfg.espLoot, Callback=function(v) cfg.espLoot=v; refreshESP() end})
 
-SettingsTab:Toggle({ Title = "تخطي الصندوق", Value = cfg.skipBox, Callback = function(v) cfg.skipBox = v; if v then startSkip() else stopSkip() end end })
-SettingsTab:Button({ Title = "حفظ الاعدادات", Callback = function()
+-- ===== الاعدادات =====
+SettingsTab:AddToggle("skipBox", {Title="تخطي الصندوق", Description="إخفاء أنيميشن الشراء", Default=cfg.skipBox, Callback=function(v) cfg.skipBox=v; if v then startSkip() else stopSkip() end})
+SettingsTab:AddButton({Title="حفظ الاعدادات", Callback=function()
     pcall(function() writefile(CFG_FILE, Http:JSONEncode(cfg)) end)
     notify("تم الحفظ", "تم حفظ الإعدادات")
 end})
-SettingsTab:Button({ Title = "إعادة دخول السيرفر", Callback = function()
+SettingsTab:AddButton({Title="إعادة دخول السيرفر", Callback=function()
     pcall(function()
         if #Players:GetPlayers() <= 1 then LP:Kick("Rejoining..."); task.wait(); Teleport:Teleport(game.PlaceId, LP)
         else Teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP) end
     end)
 end})
 
--- Auto-start saved settings
+-- ===== التشغيل التلقائي =====
 task.wait(1)
 if cfg.circleOn then createCircle() end
 if cfg.aimOn then startAim() end
