@@ -581,72 +581,72 @@ local function stopSkip()
     if skipConn then skipConn:Disconnect(); skipConn = nil end
 end
 -- ============================================
--- [6/6] WINDUI BINDINGS & AUTO-START
+-- [6/6] SAFE WINDUI BINDINGS
 -- ============================================
 
+-- Helper для безопасного создания элементов
+local function SafeCreate(parent, method, args)
+    if not parent then return end
+    -- Пробуем стандартный метод
+    if parent[method] then 
+        return parent[method](parent, args) 
+    end
+    -- Пробуем альтернативные названия (AddToggle, AddSlider и т.д.)
+    local altMethod = "Add" .. string.upper(string.sub(method, 1, 1)) .. string.sub(method, 2)
+    if parent[altMethod] then 
+        return parent[altMethod](parent, args) 
+    end
+    warn("[RDT-610] Method " .. method .. " not found in WindUI")
+end
+
 -- Main Tab
-MainTab:Toggle({ Text = "Rainbow Circle", Default = cfg.circleOn, Callback = function(v) cfg.circleOn=v; if v then createCircle() else destroyCircle() end end })
-MainTab:Slider({ Text = "Circle Size", Min = 150, Max = 900, Default = cfg.circleSize, Callback = function(v) cfg.circleSize=v; if circleFrame then circleFrame.Size=UDim2.fromOffset(v,v) end end })
-MainTab:Toggle({ Text = "Aimbot", Default = cfg.aimOn, Callback = function(v) cfg.aimOn=v; if v then startAim() else stopAim() end end })
-MainTab:Toggle({ Text = "Super Speed", Default = cfg.speedOn, Callback = function(v) cfg.speedOn=v; if v then togSpeed(true) else togSpeed(false) end end })
-MainTab:Toggle({ Text = "High Jump", Default = cfg.jumpOn, Callback = function(v) cfg.jumpOn=v; if v then togJump(true) else togJump(false) end end })
-MainTab:Toggle({ Text = "Player Fly", Default = cfg.flyOn, Callback = function(v) cfg.flyOn=v; togFly(v) end })
-MainTab:Toggle({ Text = "Noclip/Underground", Default = cfg.noclipOn, Callback = function(v) cfg.noclipOn=v; if v then startUnderground() else stopUnderground(true) end end })
-MainTab:Slider({ Text = "Depth", Min = 0, Max = 100, Default = depth, Callback = function(v) setDepth(v) end })
-MainTab:Toggle({ Text = "Kill Aura", Default = cfg.killAuraOn, Callback = function(v) cfg.killAuraOn=v; if v then startCombat() else stopCombat() end end })
-MainTab:Slider({ Text = "Kill Aura Range", Min = 5, Max = 50, Default = cfg.killRange, Callback = function(v) cfg.killRange=v end })
-MainTab:Toggle({ Text = "No Recoil", Default = cfg.noRecoilOn, Callback = function(v) cfg.noRecoilOn=v; if v then startCombat() else stopCombat() end end })
-MainTab:Toggle({ Text = "Magnet", Default = cfg.magnetOn, Callback = function(v) cfg.magnetOn=v; if v then togMagnet(true) else togMagnet(false) end end })
+SafeCreate(MainTab, "Toggle", { Text = "Rainbow Circle", Default = cfg.circleOn, Callback = function(v) cfg.circleOn=v; if v then createCircle() else destroyCircle() end end })
+SafeCreate(MainTab, "Slider", { Text = "Circle Size", Min = 150, Max = 900, Default = cfg.circleSize, Callback = function(v) cfg.circleSize=v; if circleFrame then circleFrame.Size=UDim2.fromOffset(v,v) end end })
+SafeCreate(MainTab, "Toggle", { Text = "Aimbot", Default = cfg.aimOn, Callback = function(v) cfg.aimOn=v; if v then startAim() else stopAim() end end })
+SafeCreate(MainTab, "Toggle", { Text = "Super Speed", Default = cfg.speedOn, Callback = function(v) cfg.speedOn=v; if v then togSpeed(true) else togSpeed(false) end end })
+SafeCreate(MainTab, "Toggle", { Text = "High Jump", Default = cfg.jumpOn, Callback = function(v) cfg.jumpOn=v; if v then togJump(true) else togJump(false) end end })
+SafeCreate(MainTab, "Toggle", { Text = "Player Fly", Default = cfg.flyOn, Callback = function(v) cfg.flyOn=v; togFly(v) end })
+SafeCreate(MainTab, "Toggle", { Text = "Noclip/Underground", Default = cfg.noclipOn, Callback = function(v) cfg.noclipOn=v; if v then startUnderground() else stopUnderground(true) end end })
+SafeCreate(MainTab, "Slider", { Text = "Depth", Min = 0, Max = 100, Default = depth, Callback = function(v) setDepth(v) end })
+SafeCreate(MainTab, "Toggle", { Text = "Kill Aura", Default = cfg.killAuraOn, Callback = function(v) cfg.killAuraOn=v; if v then startCombat() else stopCombat() end end })
+SafeCreate(MainTab, "Slider", { Text = "Kill Aura Range", Min = 5, Max = 50, Default = cfg.killRange, Callback = function(v) cfg.killRange=v end })
+SafeCreate(MainTab, "Toggle", { Text = "No Recoil", Default = cfg.noRecoilOn, Callback = function(v) cfg.noRecoilOn=v; if v then startCombat() else stopCombat() end end })
+SafeCreate(MainTab, "Toggle", { Text = "Magnet", Default = cfg.magnetOn, Callback = function(v) cfg.magnetOn=v; if v then togMagnet(true) else togMagnet(false) end end })
 
 -- Display Tab
-DisplayTab:Toggle({ Text = "HP", Default = cfg.espHP, Callback = function(v) cfg.espHP=v; refreshESP() end })
-DisplayTab:Toggle({ Text = "Names", Default = cfg.espName, Callback = function(v) cfg.espName=v; refreshESP() end })
-DisplayTab:Toggle({ Text = "Distance", Default = cfg.espDist, Callback = function(v) cfg.espDist=v; refreshESP() end })
-DisplayTab:Toggle({ Text = "Player Loot", Default = cfg.espLoot, Callback = function(v) cfg.espLoot=v; refreshESP() end })
+SafeCreate(DisplayTab, "Toggle", { Text = "HP", Default = cfg.espHP, Callback = function(v) cfg.espHP=v; refreshESP() end })
+SafeCreate(DisplayTab, "Toggle", { Text = "Names", Default = cfg.espName, Callback = function(v) cfg.espName=v; refreshESP() end })
+SafeCreate(DisplayTab, "Toggle", { Text = "Distance", Default = cfg.espDist, Callback = function(v) cfg.espDist=v; refreshESP() end })
+SafeCreate(DisplayTab, "Toggle", { Text = "Player Loot", Default = cfg.espLoot, Callback = function(v) cfg.espLoot=v; refreshESP() end })
 
 -- Cars Tab
-CarsTab:Toggle({ Text = "Fly Vehicle", Default = cfg.carFlyOn, Callback = function(v) cfg.carFlyOn=v; if v then startCar() else stopCar() end end })
-CarsTab:Slider({ Text = "Fly Height", Min = -50, Max = 100, Default = cfg.flyH, Callback = function(v) cfg.flyH=v end })
-CarsTab:Toggle({ Text = "Car Bump", Default = cfg.carBumpOn, Callback = function(v) cfg.carBumpOn=v; if v then startCar() else stopCar() end end })
-CarsTab:Toggle({ Text = "Car Noclip", Default = cfg.carNoclipOn, Callback = function(v) cfg.carNoclipOn=v; if v then startCar() else stopCar() end end })
-CarsTab:Toggle({ Text = "Auto Lock", Default = cfg.carLockOn, Callback = function(v) cfg.carLockOn=v; if v then startCar() else stopCar() end end })
-CarsTab:Toggle({ Text = "Auto Repair", Default = cfg.carRepairOn, Callback = function(v) cfg.carRepairOn=v; if v then startCar() else stopCar() end end })
-CarsTab:Slider({ Text = "Car Speed", Min = 20, Max = 200, Default = cfg.carSpeed, Callback = function(v) cfg.carSpeed=v end })
-CarsTab:Button({ Text = "Summon Car", Callback = function() summonCar() end })
+SafeCreate(CarsTab, "Toggle", { Text = "Fly Vehicle", Default = cfg.carFlyOn, Callback = function(v) cfg.carFlyOn=v; if v then startCar() else stopCar() end end })
+SafeCreate(CarsTab, "Slider", { Text = "Fly Height", Min = -50, Max = 100, Default = cfg.flyH, Callback = function(v) cfg.flyH=v end })
+SafeCreate(CarsTab, "Toggle", { Text = "Car Bump", Default = cfg.carBumpOn, Callback = function(v) cfg.carBumpOn=v; if v then startCar() else stopCar() end end })
+SafeCreate(CarsTab, "Toggle", { Text = "Car Noclip", Default = cfg.carNoclipOn, Callback = function(v) cfg.carNoclipOn=v; if v then startCar() else stopCar() end end })
+SafeCreate(CarsTab, "Toggle", { Text = "Auto Lock", Default = cfg.carLockOn, Callback = function(v) cfg.carLockOn=v; if v then startCar() else stopCar() end end })
+SafeCreate(CarsTab, "Toggle", { Text = "Auto Repair", Default = cfg.carRepairOn, Callback = function(v) cfg.carRepairOn=v; if v then startCar() else stopCar() end end })
+SafeCreate(CarsTab, "Slider", { Text = "Car Speed", Min = 20, Max = 200, Default = cfg.carSpeed, Callback = function(v) cfg.carSpeed=v end })
+SafeCreate(CarsTab, "Button", { Text = "Summon Car", Callback = function() summonCar() end })
 
 -- Farming Tab
-FarmingTab:Toggle({ Text = "Auto ATM", Default = cfg.autoATM, Callback = function(v) cfg.autoATM=v; if v then startFarm() else stopFarm() end end })
-FarmingTab:Toggle({ Text = "Auto Deposit", Default = cfg.autoDep, Callback = function(v) cfg.autoDep=v; if v then startFarm() else stopFarm() end end })
-FarmingTab:Toggle({ Text = "Auto Janitor", Default = cfg.autoJan, Callback = function(v) cfg.autoJan=v; if v then startFarm() else stopFarm() end end })
-FarmingTab:Toggle({ Text = "Auto Cook", Default = cfg.autoCook, Callback = function(v) cfg.autoCook=v; if v then startFarm() else stopFarm() end end })
-FarmingTab:Toggle({ Text = "Auto Fishing", Default = cfg.autoFish, Callback = function(v) cfg.autoFish=v; if v then startFarm() else stopFarm() end end })
-FarmingTab:Toggle({ Text = "Auto Farming", Default = cfg.autoFarm, Callback = function(v) cfg.autoFarm=v; if v then startFarm() else stopFarm() end end })
-FarmingTab:Toggle({ Text = "Anti-AFK", Default = cfg.antiAFK, Callback = function(v) cfg.antiAFK=v; if v then startFarm() else stopFarm() end end })
-FarmingTab:Button({ Text = "Server Hop", Callback = function() serverHop() end })
+SafeCreate(FarmingTab, "Toggle", { Text = "Auto ATM", Default = cfg.autoATM, Callback = function(v) cfg.autoATM=v; if v then startFarm() else stopFarm() end end })
+SafeCreate(FarmingTab, "Toggle", { Text = "Auto Deposit", Default = cfg.autoDep, Callback = function(v) cfg.autoDep=v; if v then startFarm() else stopFarm() end end })
+SafeCreate(FarmingTab, "Toggle", { Text = "Auto Janitor", Default = cfg.autoJan, Callback = function(v) cfg.autoJan=v; if v then startFarm() else stopFarm() end end })
+SafeCreate(FarmingTab, "Toggle", { Text = "Auto Cook", Default = cfg.autoCook, Callback = function(v) cfg.autoCook=v; if v then startFarm() else stopFarm() end end })
+SafeCreate(FarmingTab, "Toggle", { Text = "Auto Fishing", Default = cfg.autoFish, Callback = function(v) cfg.autoFish=v; if v then startFarm() else stopFarm() end end })
+SafeCreate(FarmingTab, "Toggle", { Text = "Auto Farming", Default = cfg.autoFarm, Callback = function(v) cfg.autoFarm=v; if v then startFarm() else stopFarm() end end })
+SafeCreate(FarmingTab, "Toggle", { Text = "Anti-AFK", Default = cfg.antiAFK, Callback = function(v) cfg.antiAFK=v; if v then startFarm() else stopFarm() end end })
+SafeCreate(FarmingTab, "Button", { Text = "Server Hop", Callback = function() serverHop() end })
 
 -- Settings Tab
-SettingsTab:Toggle({ Text = "Skip Box", Default = cfg.skipBox, Callback = function(v) cfg.skipBox=v; if v then startSkip() else stopSkip() end end })
-SettingsTab:Button({ Text = "Save Config", Callback = function()
+SafeCreate(SettingsTab, "Toggle", { Text = "Skip Box", Default = cfg.skipBox, Callback = function(v) cfg.skipBox=v; if v then startSkip() else stopSkip() end end })
+SafeCreate(SettingsTab, "Button", { Text = "Save Config", Callback = function()
     pcall(function() writefile(CFG_FILE, Http:JSONEncode(cfg)) end)
 end })
-SettingsTab:Button({ Text = "Rejoin Server", Callback = function()
+SafeCreate(SettingsTab, "Button", { Text = "Rejoin Server", Callback = function()
     pcall(function()
         if #Players:GetPlayers() <= 1 then LP:Kick("Rejoining..."); task.wait(); Teleport:Teleport(game.PlaceId, LP)
         else Teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP) end
     end)
 end })
-
--- Auto-Start
-task.wait(1)
-if cfg.circleOn then createCircle() end
-if cfg.aimOn then startAim() end
-if cfg.speedOn then togSpeed(true) end
-if cfg.jumpOn then togJump(true) end
-if cfg.flyOn then togFly(true) end
-if cfg.skipBox then startSkip() end
-if cfg.noclipOn then startUnderground() end
-if cfg.magnetOn then togMagnet(true) end
-if cfg.killAuraOn or cfg.noRecoilOn then startCombat() end
-if cfg.carFlyOn or cfg.carBumpOn or cfg.carNoclipOn or cfg.carRepairOn then startCar() end
-if cfg.autoATM or cfg.autoDep or cfg.autoJan or cfg.autoCook or cfg.autoFish or cfg.autoFarm or cfg.antiAFK then startFarm() end
-if cfg.espHP or cfg.espName or cfg.espDist or cfg.espLoot then refreshESP() end
