@@ -1,9 +1,28 @@
 -- ============================================
--- BLOCK SPIN RDT-610 | PART 1/3
+-- BLOCK SPIN RDT-610 | PART 1/3 [FIXED LOADER]
 -- ============================================
 
-local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
-if not WindUI or type(WindUI) ~= "table" then error("[RDT-610] Failed to load WindUI!") end
+-- ✅ استخدام Raw Proxy لتجنب حظر GitHub
+local WINDUI_URL = "https://raw.githubusercontent.com/Footagesus/WindUI/refs/heads/main/main.lua"
+local PROXY_URL = "https://corsproxy.io/?" .. WINDUI_URL
+
+local WindUI = nil
+local success, result = pcall(function()
+    return loadstring(game:HttpGet(PROXY_URL))()
+end)
+
+if not success or type(result) ~= "table" then
+    -- محاولة ثانية بالرابط المباشر إذا فشل البروكسي
+    success, result = pcall(function()
+        return loadstring(game:HttpGet(WINDUI_URL))()
+    end)
+end
+
+if not success or type(result) ~= "table" then
+    error("[RDT-610] Failed to load WindUI! Check your internet connection.")
+end
+
+WindUI = result
 
 local Window = WindUI:CreateWindow({
     Title = "Block Spin | RDT-610", Icon = "shield", Author = "AERO",
