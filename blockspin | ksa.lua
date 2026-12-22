@@ -1,5 +1,5 @@
 -- ============================================
--- BLOCK SPIN RDT-610 | PART 1/6 [INIT + PRO UI]
+-- BLOCK SPIN RDT-610 | PART 1/6 [DELTA COMPATIBLE]
 -- ============================================
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players"); local LP = Players.LocalPlayer
@@ -7,7 +7,7 @@ local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local WS = game:GetService("Workspace")
 local Http = game:GetService("HttpService")
-local Tween = game:GetService("TweenService")
+local TweenService = game:GetService("TweenService")
 local Teleport = game:GetService("TeleportService")
 local VUser = game:GetService("VirtualUser")
 local CoreGui = game:GetService("CoreGui")
@@ -35,105 +35,99 @@ end)
 
 -- ===== PALETTE =====
 local C = {
-    bg = Color3.fromRGB(18,18,26),
-    panel = Color3.fromRGB(26,26,38),
-    card = Color3.fromRGB(32,32,46),
-    cardHover = Color3.fromRGB(40,40,58),
-    accent = Color3.fromRGB(255,200,80),
-    blue = Color3.fromRGB(90,120,255),
-    green = Color3.fromRGB(46,160,90),
-    red = Color3.fromRGB(220,70,70),
-    text = Color3.fromRGB(235,235,245),
-    dim = Color3.fromRGB(150,150,170),
+    bg = Color3.fromRGB(18,18,26), panel = Color3.fromRGB(26,26,38),
+    card = Color3.fromRGB(32,32,46), cardHover = Color3.fromRGB(40,40,58),
+    accent = Color3.fromRGB(255,200,80), blue = Color3.fromRGB(90,120,255),
+    green = Color3.fromRGB(46,160,90), red = Color3.fromRGB(220,70,70),
+    text = Color3.fromRGB(235,235,245), dim = Color3.fromRGB(150,150,170),
     stroke = Color3.fromRGB(70,70,100),
 }
 local guiParent = (gethui and gethui()) or CoreGui
 
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "RDT610"
-ScreenGui.ResetOnSpawn = false
+ScreenGui.Name = "RDT610"; ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-ScreenGui.IgnoreGuiInset = true
-ScreenGui.DisplayOrder = 9999
+ScreenGui.IgnoreGuiInset = true; ScreenGui.DisplayOrder = 9999
 ScreenGui.Parent = guiParent
 
--- Float Button
+-- Float Button (custom drag)
 local FloatBtn = Instance.new("TextButton")
-FloatBtn.Size = UDim2.fromOffset(46,46)
+FloatBtn.Name = "FloatBtn"; FloatBtn.Size = UDim2.fromOffset(46,46)
 FloatBtn.Position = UDim2.new(0,12,0.5,-23)
-FloatBtn.BackgroundColor3 = C.card
-FloatBtn.Text = "⚙"
-FloatBtn.TextColor3 = C.accent
-FloatBtn.TextSize = 22
-FloatBtn.Font = Enum.Font.GothamBold
-FloatBtn.Active = true
-FloatBtn.Draggable = true
-FloatBtn.AutoButtonColor = false
+FloatBtn.BackgroundColor3 = C.card; FloatBtn.Text = "RDT"
+FloatBtn.TextColor3 = C.accent; FloatBtn.TextSize = 14
+FloatBtn.Font = Enum.Font.GothamBold; FloatBtn.AutoButtonColor = false
 FloatBtn.Parent = ScreenGui
 Instance.new("UICorner", FloatBtn).CornerRadius = UDim.new(1,0)
 local fbStroke = Instance.new("UIStroke", FloatBtn); fbStroke.Color = C.stroke; fbStroke.Thickness = 1
-FloatBtn.MouseEnter:Connect(function() Tween:Create(FloatBtn,TweenInfo.new(0.2),{BackgroundColor3=C.cardHover}):Play() end)
-FloatBtn.MouseLeave:Connect(function() Tween:Create(FloatBtn,TweenInfo.new(0.2),{BackgroundColor3=C.card}):Play() end)
+
+local draggingBtn, dragStartBtn, startPosBtn, btnMoved = false, nil, nil, false
+FloatBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingBtn = true; btnMoved = false
+        dragStartBtn = input.Position; startPosBtn = FloatBtn.Position
+    end
+end)
+FloatBtn.InputChanged:Connect(function(input)
+    if draggingBtn and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        if input.UserInputState == Enum.UserInputState.End then
+            draggingBtn = false
+            if not btnMoved then MainFrame.Visible = not MainFrame.Visible end
+            return
+        end
+        local delta = input.Position - dragStartBtn
+        if delta.Magnitude > 5 then btnMoved = true end
+        FloatBtn.Position = UDim2.new(startPosBtn.X.Scale, startPosBtn.X.Offset + delta.X, startPosBtn.Y.Scale, startPosBtn.Y.Offset + delta.Y)
+    end
+end)
 
 -- Main Window
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.fromOffset(520,380)
+MainFrame.Name = "MainFrame"; MainFrame.Size = UDim2.fromOffset(520,380)
 MainFrame.Position = UDim2.new(0.5,-260,0.5,-190)
-MainFrame.BackgroundColor3 = C.bg
-MainFrame.BorderSizePixel = 0
-MainFrame.Visible = false
-MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = C.bg; MainFrame.BorderSizePixel = 0
+MainFrame.Visible = false; MainFrame.Parent = ScreenGui
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0,12)
 local mainStroke = Instance.new("UIStroke", MainFrame); mainStroke.Color = C.stroke; mainStroke.Thickness = 1
 
 local TitleBar = Instance.new("Frame")
-TitleBar.Size = UDim2.new(1,0,0,40)
-TitleBar.BackgroundColor3 = C.panel
-TitleBar.BorderSizePixel = 0
-TitleBar.Active = true
-TitleBar.Draggable = true
-TitleBar.Parent = MainFrame
+TitleBar.Name = "TitleBar"; TitleBar.Size = UDim2.new(1,0,0,40)
+TitleBar.BackgroundColor3 = C.panel; TitleBar.BorderSizePixel = 0
+TitleBar.Active = true; TitleBar.Draggable = true; TitleBar.Parent = MainFrame
 Instance.new("UICorner", TitleBar).CornerRadius = UDim.new(0,12)
-local titleFix = Instance.new("Frame"); titleFix.Size = UDim2.new(1,0,0,12); titleFix.Position = UDim2.new(0,0,1,-12); titleFix.BackgroundColor3 = C.panel; titleFix.BorderSizePixel = 0; titleFix.Parent = TitleBar
+local titleFix = Instance.new("Frame")
+titleFix.Size = UDim2.new(1,0,0,12); titleFix.Position = UDim2.new(0,0,1,-12)
+titleFix.BackgroundColor3 = C.panel; titleFix.BorderSizePixel = 0; titleFix.Parent = TitleBar
+
 local TitleLbl = Instance.new("TextLabel")
-TitleLbl.BackgroundTransparency = 1
-TitleLbl.Size = UDim2.new(1,-44,1,0)
-TitleLbl.Position = UDim2.new(0,14,0,0)
-TitleLbl.Font = Enum.Font.GothamBold
-TitleLbl.TextSize = 15
-TitleLbl.TextColor3 = C.accent
+TitleLbl.BackgroundTransparency = 1; TitleLbl.Size = UDim2.new(1,-44,1,0)
+TitleLbl.Position = UDim2.new(0,14,0,0); TitleLbl.Font = Enum.Font.GothamBold
+TitleLbl.TextSize = 15; TitleLbl.TextColor3 = C.accent
 TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
-TitleLbl.Text = "🛡  Block Spin  |  RDT-610"
-TitleLbl.Parent = TitleBar
+TitleLbl.Text = "Block Spin | RDT-610"; TitleLbl.Parent = TitleBar
+
 local CloseBtn = Instance.new("TextButton")
-CloseBtn.Size = UDim2.fromOffset(26,26)
-CloseBtn.Position = UDim2.new(1,-34,0,7)
-CloseBtn.BackgroundColor3 = C.red
-CloseBtn.Text = "✕"
-CloseBtn.TextColor3 = Color3.new(1,1,1)
-CloseBtn.TextSize = 13
-CloseBtn.Font = Enum.Font.GothamBold
-CloseBtn.AutoButtonColor = false
+CloseBtn.Size = UDim2.fromOffset(26,26); CloseBtn.Position = UDim2.new(1,-34,0,7)
+CloseBtn.BackgroundColor3 = C.red; CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.new(1,1,1); CloseBtn.TextSize = 13
+CloseBtn.Font = Enum.Font.GothamBold; CloseBtn.AutoButtonColor = false
 CloseBtn.Parent = TitleBar
 Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(1,0)
 CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false end)
 
 local TabHolder = Instance.new("Frame")
-TabHolder.Size = UDim2.new(0,120,1,-40)
+TabHolder.Name = "TabHolder"; TabHolder.Size = UDim2.new(0,120,1,-40)
 TabHolder.Position = UDim2.new(0,0,0,40)
-TabHolder.BackgroundColor3 = C.panel
-TabHolder.BorderSizePixel = 0
+TabHolder.BackgroundColor3 = C.panel; TabHolder.BorderSizePixel = 0
 TabHolder.Parent = MainFrame
 local tabList = Instance.new("UIListLayout", TabHolder); tabList.Padding = UDim.new(0,5); tabList.SortOrder = Enum.SortOrder.LayoutOrder
 local tabPad = Instance.new("UIPadding", TabHolder); tabPad.PaddingTop = UDim.new(0,6); tabPad.PaddingLeft = UDim.new(0,6); tabPad.PaddingRight = UDim.new(0,6)
 
 local Content = Instance.new("ScrollingFrame")
-Content.Size = UDim2.new(1,-120,1,-40)
+Content.Name = "Content"; Content.Size = UDim2.new(1,-120,1,-40)
 Content.Position = UDim2.new(0,120,0,40)
-Content.BackgroundTransparency = 1
-Content.BorderSizePixel = 0
-Content.ScrollBarThickness = 4
-Content.ScrollBarImageColor3 = C.accent
+Content.BackgroundTransparency = 1; Content.BorderSizePixel = 0
+Content.ScrollBarThickness = 4; Content.ScrollBarImageColor3 = C.accent
 Content.CanvasSize = UDim2.new(0,0,0,0)
 Content.AutomaticCanvasSize = Enum.AutomaticSize.Y
 Content.Parent = MainFrame
@@ -143,30 +137,25 @@ local contentList = Instance.new("UIListLayout", Content); contentList.Padding =
 -- UI Builders
 local function makeTab(name, icon)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1,0,0,36)
-    btn.BackgroundColor3 = C.card
-    btn.Text = icon .. "   " .. name
-    btn.TextColor3 = C.dim
-    btn.TextSize = 13
+    btn.Name = "Tab_" .. name; btn.Size = UDim2.new(1,0,0,36)
+    btn.BackgroundColor3 = C.card; btn.Text = icon .. " " .. name
+    btn.TextColor3 = C.dim; btn.TextSize = 13
     btn.Font = Enum.Font.GothamBold
     btn.TextXAlignment = Enum.TextXAlignment.Left
-    btn.AutoButtonColor = false
-    btn.Parent = TabHolder
+    btn.AutoButtonColor = false; btn.Parent = TabHolder
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0,8)
     local bar = Instance.new("Frame")
-    bar.Size = UDim2.new(0,3,0,18)
+    bar.Name = "TabBar"; bar.Size = UDim2.new(0,3,0,18)
     bar.Position = UDim2.new(0,0,0.5,-9)
-    bar.BackgroundColor3 = C.accent
-    bar.BorderSizePixel = 0
-    bar.Visible = false
-    bar.Parent = btn
+    bar.BackgroundColor3 = C.accent; bar.BorderSizePixel = 0
+    bar.Visible = false; bar.Parent = btn
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1,0)
     local holder = Instance.new("Frame")
+    holder.Name = "TabContent_" .. name
     holder.BackgroundTransparency = 1
     holder.Size = UDim2.new(1,0,0,0)
     holder.AutomaticSize = Enum.AutomaticSize.Y
-    holder.Visible = false
-    holder.Parent = Content
+    holder.Visible = false; holder.Parent = Content
     local hl = Instance.new("UIListLayout", holder); hl.Padding = UDim.new(0,6); hl.SortOrder = Enum.SortOrder.LayoutOrder
     btn.MouseButton1Click:Connect(function()
         for _,c in ipairs(Content:GetChildren()) do if c:IsA("Frame") then c.Visible = false end end
@@ -174,7 +163,7 @@ local function makeTab(name, icon)
         for _,b in ipairs(TabHolder:GetChildren()) do
             if b:IsA("TextButton") then
                 b.BackgroundColor3 = C.card; b.TextColor3 = C.dim
-                local sb = b:FindFirstChildOfClass("Frame"); if sb then sb.Visible = false end
+                local sb = b:FindFirstChild("TabBar"); if sb then sb.Visible = false end
             end
         end
         btn.BackgroundColor3 = C.cardHover; btn.TextColor3 = C.text; bar.Visible = true
@@ -184,106 +173,77 @@ end
 
 local function makeSection(parent, title)
     local lbl = Instance.new("TextLabel")
-    lbl.BackgroundTransparency = 1
-    lbl.Size = UDim2.new(1,0,0,24)
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 12
-    lbl.TextColor3 = C.accent
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.Text = title
-    lbl.Parent = parent
+    lbl.BackgroundTransparency = 1; lbl.Size = UDim2.new(1,0,0,24)
+    lbl.Font = Enum.Font.GothamBold; lbl.TextSize = 12
+    lbl.TextColor3 = C.accent; lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Text = title; lbl.Parent = parent
     return lbl
 end
 
 local function makeToggle(parent, title, default, cb)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1,0,0,34)
-    row.BackgroundColor3 = C.card
-    row.BorderSizePixel = 0
-    row.Parent = parent
+    row.Size = UDim2.new(1,0,0,34); row.BackgroundColor3 = C.card
+    row.BorderSizePixel = 0; row.Parent = parent
     Instance.new("UICorner", row).CornerRadius = UDim.new(0,8)
     local lbl = Instance.new("TextLabel")
-    lbl.BackgroundTransparency = 1
-    lbl.Size = UDim2.new(1,-74,1,0)
-    lbl.Position = UDim2.new(0,12,0,0)
-    lbl.Font = Enum.Font.Gotham
-    lbl.TextSize = 13
-    lbl.TextColor3 = C.text
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.Text = title
-    lbl.Parent = row
+    lbl.BackgroundTransparency = 1; lbl.Size = UDim2.new(1,-74,1,0)
+    lbl.Position = UDim2.new(0,12,0,0); lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 13; lbl.TextColor3 = C.text
+    lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.Text = title; lbl.Parent = row
     local tog = Instance.new("TextButton")
-    tog.Size = UDim2.fromOffset(42,22)
-    tog.Position = UDim2.new(1,-54,0.5,-11)
+    tog.Size = UDim2.fromOffset(42,22); tog.Position = UDim2.new(1,-54,0.5,-11)
     tog.BackgroundColor3 = default and C.green or C.cardHover
-    tog.Text = ""
-    tog.AutoButtonColor = false
-    tog.Parent = row
+    tog.Text = ""; tog.AutoButtonColor = false; tog.Parent = row
     Instance.new("UICorner", tog).CornerRadius = UDim.new(1,0)
     local knob = Instance.new("Frame")
     knob.Size = UDim2.fromOffset(16,16)
     knob.Position = default and UDim2.new(1,-19,0.5,-8) or UDim2.new(0,3,0.5,-8)
-    knob.BackgroundColor3 = Color3.new(1,1,1)
-    knob.BorderSizePixel = 0
+    knob.BackgroundColor3 = Color3.new(1,1,1); knob.BorderSizePixel = 0
     knob.Parent = tog
     Instance.new("UICorner", knob).CornerRadius = UDim.new(1,0)
     local state = default
     tog.MouseButton1Click:Connect(function()
         state = not state
-        Tween:Create(tog, TweenInfo.new(0.18), {BackgroundColor3 = state and C.green or C.cardHover}):Play()
-        Tween:Create(knob, TweenInfo.new(0.18), {Position = state and UDim2.new(1,-19,0.5,-8) or UDim2.new(0,3,0.5,-8)}):Play()
+        pcall(function()
+            local t1 = TweenService:Create(tog, TweenInfo.new(0.18), {BackgroundColor3 = state and C.green or C.cardHover})
+            local t2 = TweenService:Create(knob, TweenInfo.new(0.18), {Position = state and UDim2.new(1,-19,0.5,-8) or UDim2.new(0,3,0.5,-8)})
+            t1:Play(); t2:Play()
+        end)
         pcall(cb, state)
     end)
 end
 
 local function makeSlider(parent, title, min, max, default, cb)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1,0,0,46)
-    row.BackgroundColor3 = C.card
-    row.BorderSizePixel = 0
-    row.Parent = parent
+    row.Size = UDim2.new(1,0,0,46); row.BackgroundColor3 = C.card
+    row.BorderSizePixel = 0; row.Parent = parent
     Instance.new("UICorner", row).CornerRadius = UDim.new(0,8)
     local lbl = Instance.new("TextLabel")
-    lbl.BackgroundTransparency = 1
-    lbl.Size = UDim2.new(1,-74,0,16)
-    lbl.Position = UDim2.new(0,12,0,6)
-    lbl.Font = Enum.Font.Gotham
-    lbl.TextSize = 13
-    lbl.TextColor3 = C.text
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.Text = title
-    lbl.Parent = row
+    lbl.BackgroundTransparency = 1; lbl.Size = UDim2.new(1,-74,0,16)
+    lbl.Position = UDim2.new(0,12,0,6); lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 13; lbl.TextColor3 = C.text
+    lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.Text = title; lbl.Parent = row
     local val = Instance.new("TextLabel")
-    val.BackgroundTransparency = 1
-    val.Size = UDim2.fromOffset(52,16)
-    val.Position = UDim2.new(1,-64,0,6)
-    val.Font = Enum.Font.GothamBold
-    val.TextSize = 13
-    val.TextColor3 = C.accent
-    val.Text = tostring(default)
-    val.Parent = row
+    val.BackgroundTransparency = 1; val.Size = UDim2.fromOffset(52,16)
+    val.Position = UDim2.new(1,-64,0,6); val.Font = Enum.Font.GothamBold
+    val.TextSize = 13; val.TextColor3 = C.accent
+    val.Text = tostring(default); val.Parent = row
     local bar = Instance.new("Frame")
-    bar.Size = UDim2.new(1,-24,0,6)
+    bar.Name = "SliderBar"; bar.Size = UDim2.new(1,-24,0,6)
     bar.Position = UDim2.new(0,12,0,28)
-    bar.BackgroundColor3 = C.cardHover
-    bar.BorderSizePixel = 0
-    bar.Parent = row
+    bar.BackgroundColor3 = C.cardHover; bar.BorderSizePixel = 0
+    bar.Active = true; bar.Parent = row
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1,0)
     local fill = Instance.new("Frame")
     fill.Size = UDim2.new(math.clamp((default-min)/(max-min),0,1),0,1,0)
-    fill.BackgroundColor3 = C.blue
-    fill.BorderSizePixel = 0
-    fill.Parent = bar
+    fill.BackgroundColor3 = C.blue; fill.BorderSizePixel = 0; fill.Parent = bar
     Instance.new("UICorner", fill).CornerRadius = UDim.new(1,0)
-    local fillGrad = Instance.new("UIGradient", fill); fillGrad.Color = ColorSequence.new(C.blue, C.accent); fillGrad.Rotation = 90
     local knob = Instance.new("Frame")
     knob.Size = UDim2.fromOffset(14,14)
     knob.AnchorPoint = Vector2.new(0.5,0.5)
     knob.Position = UDim2.new(math.clamp((default-min)/(max-min),0,1),0,0.5,0)
-    knob.BackgroundColor3 = Color3.new(1,1,1)
-    knob.BorderSizePixel = 0
-    knob.ZIndex = 3
-    knob.Parent = bar
+    knob.BackgroundColor3 = Color3.new(1,1,1); knob.BorderSizePixel = 0
+    knob.ZIndex = 3; knob.Parent = bar
     Instance.new("UICorner", knob).CornerRadius = UDim.new(1,0)
     local dragging = false
     local function setFromX(x)
@@ -299,35 +259,36 @@ local function makeSlider(parent, title, min, max, default, cb)
             dragging = true; setFromX(i.Position.X)
         end
     end)
-    bar.InputEnded:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end
+    bar.InputChanged:Connect(function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            if i.UserInputState == Enum.UserInputState.End then
+                dragging = false; return
+            end
+            setFromX(i.Position.X)
+        end
     end)
     UIS.InputChanged:Connect(function(i)
-        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then setFromX(i.Position.X) end
-    end)
-    UIS.InputEnded:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            if i.UserInputState == Enum.UserInputState.End then
+                dragging = false; return
+            end
+            setFromX(i.Position.X)
+        end
     end)
 end
 
 local function makeButton(parent, title, cb)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1,0,0,34)
-    btn.BackgroundColor3 = C.card
-    btn.Text = title
-    btn.TextColor3 = C.text
-    btn.TextSize = 13
-    btn.Font = Enum.Font.GothamBold
-    btn.BorderSizePixel = 0
-    btn.AutoButtonColor = false
-    btn.Parent = parent
+    btn.Size = UDim2.new(1,0,0,34); btn.BackgroundColor3 = C.card
+    btn.Text = title; btn.TextColor3 = C.text; btn.TextSize = 13
+    btn.Font = Enum.Font.GothamBold; btn.BorderSizePixel = 0
+    btn.AutoButtonColor = false; btn.Parent = parent
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0,8)
     local bs = Instance.new("UIStroke", btn); bs.Color = C.stroke; bs.Thickness = 1
-    btn.MouseEnter:Connect(function() Tween:Create(btn,TweenInfo.new(0.15),{BackgroundColor3=C.cardHover}):Play() end)
-    btn.MouseLeave:Connect(function() Tween:Create(btn,TweenInfo.new(0.15),{BackgroundColor3=C.card}):Play() end)
     btn.MouseButton1Click:Connect(function() pcall(cb) end)
 end
 
+-- Notify
 local notifyHolder = Instance.new("Frame")
 notifyHolder.Size = UDim2.new(0,260,0,0)
 notifyHolder.Position = UDim2.new(0.5,-130,0,10)
@@ -338,48 +299,38 @@ local notifyList = Instance.new("UIListLayout", notifyHolder); notifyList.Paddin
 
 local function notify(t, c)
     local n = Instance.new("Frame")
-    n.Size = UDim2.new(1,0,0,40)
-    n.BackgroundColor3 = C.panel
-    n.BorderSizePixel = 0
-    n.BackgroundTransparency = 1
-    n.Parent = notifyHolder
+    n.Size = UDim2.new(1,0,0,40); n.BackgroundColor3 = C.panel
+    n.BorderSizePixel = 0; n.BackgroundTransparency = 1; n.Parent = notifyHolder
     Instance.new("UICorner", n).CornerRadius = UDim.new(0,8)
     local ns = Instance.new("UIStroke", n); ns.Color = C.accent; ns.Thickness = 1; ns.Transparency = 1
     local tl = Instance.new("TextLabel")
-    tl.BackgroundTransparency = 1
-    tl.Size = UDim2.new(1,-16,1,0)
-    tl.Position = UDim2.new(0,8,0,0)
-    tl.Font = Enum.Font.GothamBold
-    tl.TextSize = 12
-    tl.TextColor3 = C.text
-    tl.TextXAlignment = Enum.TextXAlignment.Left
-    tl.TextTransparency = 1
-    tl.TextWrapped = true
-    tl.Text = "✔ " .. t .. "\n" .. c
-    tl.Parent = n
-    Tween:Create(n, TweenInfo.new(0.25), {BackgroundTransparency=0}):Play()
-    Tween:Create(ns, TweenInfo.new(0.25), {Transparency=0.2}):Play()
-    Tween:Create(tl, TweenInfo.new(0.25), {TextTransparency=0}):Play()
+    tl.BackgroundTransparency = 1; tl.Size = UDim2.new(1,-16,1,0)
+    tl.Position = UDim2.new(0,8,0,0); tl.Font = Enum.Font.GothamBold
+    tl.TextSize = 12; tl.TextColor3 = C.text
+    tl.TextXAlignment = Enum.TextXAlignment.Left; tl.TextTransparency = 1
+    tl.TextWrapped = true; tl.Text = t .. " - " .. c; tl.Parent = n
+    pcall(function()
+        TweenService:Create(n, TweenInfo.new(0.25), {BackgroundTransparency=0}):Play()
+        TweenService:Create(ns, TweenInfo.new(0.25), {Transparency=0.2}):Play()
+        TweenService:Create(tl, TweenInfo.new(0.25), {TextTransparency=0}):Play()
+    end)
     task.delay(3.5, function()
-        Tween:Create(n, TweenInfo.new(0.4), {BackgroundTransparency=1}):Play()
-        Tween:Create(ns, TweenInfo.new(0.4), {Transparency=1}):Play()
-        local tt = Tween:Create(tl, TweenInfo.new(0.4), {TextTransparency=1}); tt:Play()
-        tt.Completed:Wait(); n:Destroy()
+        if n.Parent then
+            pcall(function()
+                TweenService:Create(n, TweenInfo.new(0.4), {BackgroundTransparency=1}):Play()
+                TweenService:Create(ns, TweenInfo.new(0.4), {Transparency=1}):Play()
+                TweenService:Create(tl, TweenInfo.new(0.4), {TextTransparency=1}):Play()
+            end)
+            task.wait(0.5)
+            if n.Parent then n:Destroy() end
+        end
     end)
 end
 
-FloatBtn.MouseButton1Click:Connect(function()
-    MainFrame.Visible = not MainFrame.Visible
-    if MainFrame.Visible then
-        MainFrame.BackgroundTransparency = 1
-        Tween:Create(MainFrame, TweenInfo.new(0.25), {BackgroundTransparency=0}):Play()
-    end
-end)
-
-local MainTab = makeTab("الرئيسية","🏠")
-local DisplayTab = makeTab("العرض","👁")
-local CarsTab = makeTab("السيارات","🚗")
-local SettingsTab = makeTab("الإعدادات","⚙")
+local MainTab = makeTab("الرئيسية","H")
+local DisplayTab = makeTab("العرض","E")
+local CarsTab = makeTab("السيارات","C")
+local SettingsTab = makeTab("الإعدادات","S")
 MainTab.Visible = true
 -- ============================================
 -- BLOCK SPIN RDT-610 | PART 2/6 [MOVEMENT + NOCLIP]
@@ -463,7 +414,6 @@ local function startUnderground()
     lockConn=RunService.Heartbeat:Connect(function() local cur=LP.Character; local rr=cur and cur:FindFirstChild("HumanoidRootPart"); if not rr then return end; local cf=rr.CFrame; local dy=cf.Position.Y-baseY; if math.abs(dy)>0.05 then rr.CFrame=cf-Vector3.new(0,dy,0) end; local v=rr.AssemblyLinearVelocity; rr.AssemblyLinearVelocity=Vector3.new(v.X,0,v.Z) end)
 end
 LP.CharacterAdded:Connect(function() if undergroundOn then stopUnderground(false) end end)
-
 -- ============================================
 -- BLOCK SPIN RDT-610 | PART 3/6 [AIMBOT + COMBAT]
 -- ============================================
@@ -527,7 +477,6 @@ local function startCombat()
     end)
 end
 local function stopCombat() if combatConn then combatConn:Disconnect(); combatConn=nil end end
-
 -- ============================================
 -- BLOCK SPIN RDT-610 | PART 4/6 [VEHICLES + ESP]
 -- ============================================
@@ -600,7 +549,6 @@ local function refreshESP()
     end
 end
 Players.PlayerRemoving:Connect(function(plr) local e = espObjs[plr]; if e then e.top:Destroy(); espObjs[plr] = nil end end)
-
 -- ============================================
 -- BLOCK SPIN RDT-610 | PART 5/6 [SKIP BOX + BINDINGS]
 -- ============================================
@@ -623,7 +571,7 @@ end
 local function stopSkip() if skipConn then skipConn:Disconnect(); skipConn = nil end end
 
 -- ===== BINDINGS =====
-makeSection(MainTab, "⚡ الحركة")
+makeSection(MainTab, "الحركة")
 makeToggle(MainTab, "السرعة", cfg.speedOn, function(v) cfg.speedOn=v; if v then togSpeed(true) else togSpeed(false) end end)
 makeSlider(MainTab, "مضاعف السرعة", 1, 5, cfg.speedMultiplier, function(v) cfg.speedMultiplier=v end)
 makeToggle(MainTab, "القفز العالي", cfg.jumpOn, function(v) cfg.jumpOn=v; togJump(v) end)
@@ -632,7 +580,7 @@ makeToggle(MainTab, "طيران اللاعب", cfg.flyOn, function(v) cfg.flyOn=
 makeToggle(MainTab, "تحديد المسافة (Noclip)", cfg.noclipOn, function(v) cfg.noclipOn=v; if v then startUnderground() else stopUnderground(true) end end)
 makeSlider(MainTab, "عمق المسافة", 0, 100, depth, function(v) setDepth(v) end)
 
-makeSection(MainTab, "⚔️ القتال والأيم بوت")
+makeSection(MainTab, "القتال والـ Aimbot")
 makeToggle(MainTab, "Aimbot", cfg.aimOn, function(v) cfg.aimOn=v; if v then startAim() else stopAim() end end)
 makeSlider(MainTab, "حجم الدائرة (FOV)", 100, 600, cfg.aimFov, function(v) cfg.aimFov=v; if circleFrame then circleFrame.Size=UDim2.fromOffset(v,v) end end)
 makeSlider(MainTab, "نعومة التصويب", 1, 10, math.floor(cfg.aimSmooth*10+0.5), function(v) cfg.aimSmooth=v/10 end)
@@ -641,24 +589,23 @@ makeSlider(MainTab, "مدى Kill Aura", 5, 50, cfg.killRange, function(v) cfg.ki
 makeToggle(MainTab, "ضرب تلقائي", cfg.autoAttackOn, function(v) cfg.autoAttackOn=v; if v then startCombat() else stopCombat() end end)
 makeSlider(MainTab, "تأخير الضرب", 1, 20, math.floor(cfg.killDelay*10+0.5), function(v) cfg.killDelay=v/10 end)
 
-makeSection(DisplayTab, "👁️ ESP")
+makeSection(DisplayTab, "ESP")
 makeToggle(DisplayTab, "إظهار اللاعبين", cfg.espPlayers, function(v) cfg.espPlayers=v; refreshESP() end)
 makeToggle(DisplayTab, "الأسماء", cfg.espNames, function(v) cfg.espNames=v; refreshESP() end)
 makeToggle(DisplayTab, "المسافة", cfg.espDistance, function(v) cfg.espDistance=v; refreshESP() end)
 makeToggle(DisplayTab, "الصحة", cfg.espHealth, function(v) cfg.espHealth=v; refreshESP() end)
 
-makeSection(CarsTab, "🚗 السيارات")
+makeSection(CarsTab, "السيارات")
 makeToggle(CarsTab, "طيران السيارة", cfg.carFlyOn, function(v) cfg.carFlyOn=v; if v then startCar() else stopCar() end end)
 makeSlider(CarsTab, "ارتفاع الطيران", -50, 100, cfg.flyH, function(v) cfg.flyH=v end)
 makeToggle(CarsTab, "Noclip السيارة", cfg.carNoclip, function(v) cfg.carNoclip=v; if v then startCar() else stopCar() end end)
 makeSlider(CarsTab, "سرعة السيارة", 20, 200, cfg.carSpeed, function(v) cfg.carSpeed=v end)
 
-makeSection(SettingsTab, "⚙️ الإعدادات")
+makeSection(SettingsTab, "الإعدادات")
 makeToggle(SettingsTab, "تخطي الصناديق", cfg.skipBox, function(v) cfg.skipBox=v; if v then startSkip() else stopSkip() end end)
 makeToggle(SettingsTab, "Anti-AFK", cfg.antiAFK, function(v) cfg.antiAFK=v end)
 makeButton(SettingsTab, "حفظ الإعدادات", function() pcall(function() writefile(CFG_FILE, Http:JSONEncode(cfg)) end); notify("تم","حُفظت الإعدادات") end)
 makeButton(SettingsTab, "إعادة دخول السيرفر", function() pcall(function() if #Players:GetPlayers()<=1 then LP:Kick("Rejoining..."); task.wait(); Teleport:Teleport(game.PlaceId, LP) else Teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP) end end) end)
-
 -- ============================================
 -- BLOCK SPIN RDT-610 | PART 6/6 [AUTO-START]
 -- ============================================
@@ -674,4 +621,4 @@ if cfg.killAuraOn or cfg.autoAttackOn then startCombat() end
 if cfg.carFlyOn or cfg.carNoclip then startCar() end
 if cfg.espPlayers or cfg.espNames or cfg.espDistance or cfg.espHealth then refreshESP() end
 if cfg.skipBox then startSkip() end
-notify("✅ RDT-610","الواجهة المدمجة جاهزة")
+notify("RDT-610","تم تحميل السكربت بنجاح")
