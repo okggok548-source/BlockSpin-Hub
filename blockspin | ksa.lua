@@ -1,5 +1,5 @@
 -- ============================================
--- BLOCK SPIN RDT-610 | PART 1/3
+-- BLOCK SPIN RDT-610 | PART 1/3 [FIXED]
 -- ============================================
 
 local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
@@ -165,7 +165,7 @@ end
 local function stopAim() aimEnabled=false; if aimConn then aimConn:Disconnect(); aimConn=nil end; if aimGui then aimGui:Destroy() end; aimGui,aimLine,aimGradient,aimTarget=nil,nil,nil,nil end
 UIS.InputBegan:Connect(function(input,processed) 
     if processed or not aimEnabled or not aimPredictedPos then return end
-    if input.UserInputType==cfg.aimKey then 
+    if input.UserInputType==Enum.UserInputType.MouseButton1 then 
         local cam=workspace.CurrentCamera; if cam then local targetCFrame=CFrame.new(cam.CFrame.Position,aimPredictedPos); cam.CFrame=cam.CFrame:Lerp(targetCFrame,cfg.aimSmooth) end
         if aimTarget then fire("Attack",aimTarget,{Damage=cfg.damageValue,Type="Melee"}) end 
     end 
@@ -182,7 +182,7 @@ end
 local function stopCombat() if combatConn then combatConn:Disconnect(); combatConn=nil end end
 
 -- ============================================
--- BLOCK SPIN RDT-610 | PART 2/3
+-- BLOCK SPIN RDT-610 | PART 2/3 [FIXED]
 -- ============================================
 
 -- ===== VEHICLES =====
@@ -264,7 +264,7 @@ end
 local function stopSkip() if skipConn then skipConn:Disconnect(); skipConn=nil end end
 
 -- ============================================
--- BLOCK SPIN RDT-610 | PART 3/3
+-- BLOCK SPIN RDT-610 | PART 3/3 [FIXED SafeCreate]
 -- ============================================
 
 local function SafeCreate(parent, method, args)
