@@ -1,6 +1,4 @@
--- ============================================
--- BLOCK SPIN RDT-610 | PART 1/6 [DELTA COMPATIBLE]
--- ============================================
+-- SERVICES
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players"); local LP = Players.LocalPlayer
 local UIS = game:GetService("UserInputService")
@@ -33,7 +31,7 @@ task.spawn(function()
     end)
 end)
 
--- ===== PALETTE =====
+-- PALETTE
 local C = {
     bg = Color3.fromRGB(18,18,26), panel = Color3.fromRGB(26,26,38),
     card = Color3.fromRGB(32,32,46), cardHover = Color3.fromRGB(40,40,58),
@@ -50,7 +48,7 @@ ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.IgnoreGuiInset = true; ScreenGui.DisplayOrder = 9999
 ScreenGui.Parent = guiParent
 
--- Float Button (custom drag)
+-- FLOAT BUTTON
 local FloatBtn = Instance.new("TextButton")
 FloatBtn.Name = "FloatBtn"; FloatBtn.Size = UDim2.fromOffset(46,46)
 FloatBtn.Position = UDim2.new(0,12,0.5,-23)
@@ -81,7 +79,7 @@ FloatBtn.InputChanged:Connect(function(input)
     end
 end)
 
--- Main Window
+-- MAIN WINDOW
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"; MainFrame.Size = UDim2.fromOffset(520,380)
 MainFrame.Position = UDim2.new(0.5,-260,0.5,-190)
@@ -134,7 +132,7 @@ Content.Parent = MainFrame
 local contentPad = Instance.new("UIPadding", Content); contentPad.PaddingTop = UDim.new(0,8); contentPad.PaddingBottom = UDim.new(0,8); contentPad.PaddingLeft = UDim.new(0,8); contentPad.PaddingRight = UDim.new(0,8)
 local contentList = Instance.new("UIListLayout", Content); contentList.Padding = UDim.new(0,6); contentList.SortOrder = Enum.SortOrder.LayoutOrder
 
--- UI Builders
+-- UI BUILDERS
 local function makeTab(name, icon)
     local btn = Instance.new("TextButton")
     btn.Name = "Tab_" .. name; btn.Size = UDim2.new(1,0,0,36)
@@ -261,17 +259,13 @@ local function makeSlider(parent, title, min, max, default, cb)
     end)
     bar.InputChanged:Connect(function(i)
         if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-            if i.UserInputState == Enum.UserInputState.End then
-                dragging = false; return
-            end
+            if i.UserInputState == Enum.UserInputState.End then dragging = false; return end
             setFromX(i.Position.X)
         end
     end)
     UIS.InputChanged:Connect(function(i)
         if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-            if i.UserInputState == Enum.UserInputState.End then
-                dragging = false; return
-            end
+            if i.UserInputState == Enum.UserInputState.End then dragging = false; return end
             setFromX(i.Position.X)
         end
     end)
@@ -288,7 +282,7 @@ local function makeButton(parent, title, cb)
     btn.MouseButton1Click:Connect(function() pcall(cb) end)
 end
 
--- Notify
+-- NOTIFY
 local notifyHolder = Instance.new("Frame")
 notifyHolder.Size = UDim2.new(0,260,0,0)
 notifyHolder.Position = UDim2.new(0.5,-130,0,10)
@@ -332,10 +326,9 @@ local DisplayTab = makeTab("العرض","E")
 local CarsTab = makeTab("السيارات","C")
 local SettingsTab = makeTab("الإعدادات","S")
 MainTab.Visible = true
--- ============================================
--- BLOCK SPIN RDT-610 | PART 2/6 [MOVEMENT + NOCLIP]
--- ============================================
 
+notify("RDT-610","تم تحميل الواجهة 1A/3")
+-- MOVEMENT
 local spConn, magConn; local bv, bg, flyOn = nil, nil, false
 local function togSpeed(v)
     if v then
@@ -414,9 +407,85 @@ local function startUnderground()
     lockConn=RunService.Heartbeat:Connect(function() local cur=LP.Character; local rr=cur and cur:FindFirstChild("HumanoidRootPart"); if not rr then return end; local cf=rr.CFrame; local dy=cf.Position.Y-baseY; if math.abs(dy)>0.05 then rr.CFrame=cf-Vector3.new(0,dy,0) end; local v=rr.AssemblyLinearVelocity; rr.AssemblyLinearVelocity=Vector3.new(v.X,0,v.Z) end)
 end
 LP.CharacterAdded:Connect(function() if undergroundOn then stopUnderground(false) end end)
--- ============================================
--- BLOCK SPIN RDT-610 | PART 3/6 [AIMBOT + COMBAT]
--- ============================================
+
+notify("RDT-610","تم تحميل الحركة و NoClip 1B/3")
+local spConn, magConn; local bv, bg, flyOn = nil, nil, false
+local function togSpeed(v)
+    if v then
+        if not spConn then spConn=RunService.Heartbeat:Connect(function()
+            local h=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            if h then pcall(function() h.WalkSpeed=16*cfg.speedMultiplier end) end
+        end) end
+    else
+        if spConn then spConn:Disconnect(); spConn=nil end
+        local h=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+        if h then h.WalkSpeed=16 end
+    end
+end
+local function togJump(v)
+    local h=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+    if h then h.JumpPower=v and 100 or 50 end
+end
+local function togMagnet(v)
+    if v then
+        if not magConn then magConn=RunService.Heartbeat:Connect(function()
+            local c=LP.Character; if not c then return end
+            local r=c:FindFirstChild("HumanoidRootPart"); if not r then return end
+            for _,i in ipairs(WS:GetDescendants()) do
+                if i:IsA("Tool") and i:FindFirstChild("Handle") then
+                    if (i.Handle.Position-r.Position).Magnitude<=20 then
+                        pcall(function() i.Parent=LP.Backpack; task.wait(0.1); c.Humanoid:EquipTool(i) end); break
+                    end
+                end
+            end
+        end) end
+    else if magConn then magConn:Disconnect(); magConn=nil end end
+end
+local function togFly(v)
+    flyOn=v; local c=LP.Character; if not c then return end
+    local h=c:FindFirstChildOfClass("Humanoid"); local r=c:FindFirstChild("HumanoidRootPart")
+    if not h or not r then return end
+    if v then
+        h:ChangeState(Enum.HumanoidStateType.Physics)
+        bv=Instance.new("LinearVelocity"); bv.MaxForce=1e5; bv.VelocityConstraintMode=Enum.VelocityConstraintMode.Vector; bv.Parent=r
+        bg=Instance.new("AngularVelocity"); bg.MaxTorque=1e5; bg.AngularVelocityConstraintMode=Enum.AngularVelocityConstraintMode.Axis; bg.Parent=r
+    else
+        h:ChangeState(Enum.HumanoidStateType.Landed)
+        if bv then bv:Destroy() end; if bg then bg:Destroy() end; bv,bg=nil,nil
+    end
+end
+RunService.Heartbeat:Connect(function()
+    if not flyOn or not bv or not bg then return end
+    local cam=workspace.CurrentCamera; local dir=Vector3.new(0,0,0)
+    if UIS:IsKeyDown(Enum.KeyCode.W) then dir=dir+cam.CFrame.LookVector end
+    if UIS:IsKeyDown(Enum.KeyCode.S) then dir=dir-cam.CFrame.LookVector end
+    if UIS:IsKeyDown(Enum.KeyCode.A) then dir=dir-cam.CFrame.RightVector end
+    if UIS:IsKeyDown(Enum.KeyCode.D) then dir=dir+cam.CFrame.RightVector end
+    if UIS:IsKeyDown(Enum.KeyCode.Space) then dir=dir+Vector3.new(0,1,0) end
+    if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then dir=dir-Vector3.new(0,1,0) end
+    bv.VectorVelocity=dir.Magnitude>0 and dir.Unit*60 or Vector3.new(0,0,0)
+end)
+LP.CharacterAdded:Connect(function() if flyOn then togFly(false); task.wait(1); togFly(true) end end)
+
+local depth=20; local undergroundOn=false; local savedCFrame,baseY,noclipConn,lockConn,savedCollide=nil,nil,nil,nil,{}
+local function setDepth(n) depth=math.clamp(math.floor(n+0.5),0,100); if undergroundOn and savedCFrame then baseY=savedCFrame.Position.Y-depth end end
+local function stopUnderground(restore)
+    if noclipConn then noclipConn:Disconnect(); noclipConn=nil end; if lockConn then lockConn:Disconnect(); lockConn=nil end
+    local c=LP.Character; local r=c and c:FindFirstChild("HumanoidRootPart")
+    if restore and undergroundOn and c then for p,can in pairs(savedCollide) do if p and p.Parent then p.CanCollide=can end end; if r and savedCFrame then r.AssemblyLinearVelocity=Vector3.zero; r.CFrame=savedCFrame end end
+    savedCollide={}; savedCFrame,baseY=nil,nil; undergroundOn=false
+end
+local function startUnderground()
+    local c=LP.Character; local r=c and c:FindFirstChild("HumanoidRootPart"); if not r or undergroundOn then return end
+    undergroundOn=true; savedCFrame=r.CFrame; baseY=savedCFrame.Position.Y-depth; setmetatable(savedCollide,{__mode="k"})
+    for _,p in ipairs(c:GetDescendants()) do if p:IsA("BasePart") then savedCollide[p]=p.CanCollide end end
+    for p in pairs(savedCollide) do if p and p.Parent then p.CanCollide=false end end
+    local lv=Instance.new("LinearVelocity"); lv.MaxForce=1e4; lv.VelocityConstraintMode=Enum.VelocityConstraintMode.Vector; lv.VectorVelocity=Vector3.new(0,-10,0); lv.Parent=r
+    task.delay(depth/10,function() if lv and lv.Parent then lv:Destroy() end end)
+    noclipConn=RunService.Stepped:Connect(function() local cur=LP.Character; if not cur then return end; for _,p in ipairs(cur:GetDescendants()) do if p:IsA("BasePart") and p.CanCollide then p.CanCollide=false end end end)
+    lockConn=RunService.Heartbeat:Connect(function() local cur=LP.Character; local rr=cur and cur:FindFirstChild("HumanoidRootPart"); if not rr then return end; local cf=rr.CFrame; local dy=cf.Position.Y-baseY; if math.abs(dy)>0.05 then rr.CFrame=cf-Vector3.new(0,dy,0) end; local v=rr.AssemblyLinearVelocity; rr.AssemblyLinearVelocity=Vector3.new(v.X,0,v.Z) end)
+end
+LP.CharacterAdded:Connect(function() if undergroundOn then stopUnderground(false) end end)
 
 local rainbowColors=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,0,0)),ColorSequenceKeypoint.new(0.17,Color3.fromRGB(255,255,0)),ColorSequenceKeypoint.new(0.33,Color3.fromRGB(0,255,0)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(0,255,255)),ColorSequenceKeypoint.new(0.67,Color3.fromRGB(0,0,255)),ColorSequenceKeypoint.new(0.83,Color3.fromRGB(255,0,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,0,0))})
 local circleGui,circleFrame,gradient,circleConn
@@ -477,10 +546,8 @@ local function startCombat()
     end)
 end
 local function stopCombat() if combatConn then combatConn:Disconnect(); combatConn=nil end end
--- ============================================
--- BLOCK SPIN RDT-610 | PART 4/6 [VEHICLES + ESP]
--- ============================================
 
+notify("RDT-610","تم تحميل القتال والحركة 2/3")
 local carConn, carNoclipApplied = nil, false
 local function findVehicle()
     local c = LP.Character
@@ -514,7 +581,6 @@ local function startCar()
 end
 local function stopCar() if carConn then carConn:Disconnect(); carConn = nil end end
 
--- ESP
 local espObjs = {}, espConn
 local lastESPUpdate = 0
 local function createESP(plr)
@@ -549,9 +615,6 @@ local function refreshESP()
     end
 end
 Players.PlayerRemoving:Connect(function(plr) local e = espObjs[plr]; if e then e.top:Destroy(); espObjs[plr] = nil end end)
--- ============================================
--- BLOCK SPIN RDT-610 | PART 5/6 [SKIP BOX + BINDINGS]
--- ============================================
 
 local skipConn
 local function hidePopup(f)
@@ -570,7 +633,6 @@ local function startSkip()
 end
 local function stopSkip() if skipConn then skipConn:Disconnect(); skipConn = nil end end
 
--- ===== BINDINGS =====
 makeSection(MainTab, "الحركة")
 makeToggle(MainTab, "السرعة", cfg.speedOn, function(v) cfg.speedOn=v; if v then togSpeed(true) else togSpeed(false) end end)
 makeSlider(MainTab, "مضاعف السرعة", 1, 5, cfg.speedMultiplier, function(v) cfg.speedMultiplier=v end)
@@ -606,9 +668,6 @@ makeToggle(SettingsTab, "تخطي الصناديق", cfg.skipBox, function(v) cf
 makeToggle(SettingsTab, "Anti-AFK", cfg.antiAFK, function(v) cfg.antiAFK=v end)
 makeButton(SettingsTab, "حفظ الإعدادات", function() pcall(function() writefile(CFG_FILE, Http:JSONEncode(cfg)) end); notify("تم","حُفظت الإعدادات") end)
 makeButton(SettingsTab, "إعادة دخول السيرفر", function() pcall(function() if #Players:GetPlayers()<=1 then LP:Kick("Rejoining..."); task.wait(); Teleport:Teleport(game.PlaceId, LP) else Teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP) end end) end)
--- ============================================
--- BLOCK SPIN RDT-610 | PART 6/6 [AUTO-START]
--- ============================================
 
 task.wait(1)
 if cfg.speedOn then togSpeed(true) end
@@ -621,4 +680,4 @@ if cfg.killAuraOn or cfg.autoAttackOn then startCombat() end
 if cfg.carFlyOn or cfg.carNoclip then startCar() end
 if cfg.espPlayers or cfg.espNames or cfg.espDistance or cfg.espHealth then refreshESP() end
 if cfg.skipBox then startSkip() end
-notify("RDT-610","تم تحميل السكربت بنجاح")
+notify("RDT-610","تم التحميل الكامل 3/3")
