@@ -1,32 +1,16 @@
 -- ============================================
--- BLOCK SPIN RDT-610 | PART 1/3 [FIXED LOADER]
+-- BLOCK SPIN RDT-610 | PART 1/3 [RAYFIELD]
 -- ============================================
 
--- ✅ استخدام Raw Proxy لتجنب حظر GitHub
-local WINDUI_URL = "https://raw.githubusercontent.com/Footagesus/WindUI/refs/heads/main/main.lua"
-local PROXY_URL = "https://corsproxy.io/?" .. WINDUI_URL
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+if not Rayfield then error("[RDT-610] Rayfield failed to load!") end
 
-local WindUI = nil
-local success, result = pcall(function()
-    return loadstring(game:HttpGet(PROXY_URL))()
-end)
-
-if not success or type(result) ~= "table" then
-    -- محاولة ثانية بالرابط المباشر إذا فشل البروكسي
-    success, result = pcall(function()
-        return loadstring(game:HttpGet(WINDUI_URL))()
-    end)
-end
-
-if not success or type(result) ~= "table" then
-    error("[RDT-610] Failed to load WindUI! Check your internet connection.")
-end
-
-WindUI = result
-
-local Window = WindUI:CreateWindow({
-    Title = "Block Spin | RDT-610", Icon = "shield", Author = "AERO",
-    Folder = "RDT610_BlockSpin", Size = UDim2.fromOffset(580, 420), Theme = "Dark", Transparent = true
+local Window = Rayfield:CreateWindow({
+    Title = "Block Spin | RDT-610",
+    LoadingTitle = "Block Spin Hub",
+    LoadingSubtitle = "by AERO",
+    ConfigurationSaving = { Enabled = false },
+    KeySystem = false
 })
 
 local RunService = game:GetService("RunService")
@@ -57,10 +41,10 @@ task.spawn(function()
     end) 
 end)
 
-local MainTab = Window:Tab({Title="الرئيسية", Icon="home"})
-local DisplayTab = Window:Tab({Title="العرض", Icon="eye"})
-local CarsTab = Window:Tab({Title="السيارات", Icon="car"})
-local SettingsTab = Window:Tab({Title="الإعدادات", Icon="settings"})
+local MainTab = Window:CreateTab("الرئيسية", 4483362458)
+local DisplayTab = Window:CreateTab("العرض", 4483362458)
+local CarsTab = Window:CreateTab("السيارات", 4483362458)
+local SettingsTab = Window:CreateTab("الإعدادات", 4483362458)
 
 -- ===== MOVEMENT =====
 local spConn, magConn; local bv, bg, flyOn = nil, nil, false
@@ -209,7 +193,7 @@ end
 local function stopCombat() if combatConn then combatConn:Disconnect(); combatConn=nil end end
 
 -- ============================================
--- BLOCK SPIN RDT-610 | PART 2/3
+-- BLOCK SPIN RDT-610 | PART 2/3 [UNCHANGED]
 -- ============================================
 
 -- ===== VEHICLES =====
@@ -335,55 +319,48 @@ end
 local function stopSkip() if skipConn then skipConn:Disconnect(); skipConn = nil end end
 
 -- ============================================
--- BLOCK SPIN RDT-610 | PART 3/3
+-- BLOCK SPIN RDT-610 | PART 3/3 [RAYFIELD UI]
 -- ============================================
 
-local function SafeCreate(parent, method, args)
-    if not parent then return end
-    if parent[method] then return parent[method](parent, args) end
-    local altMethod = "Add" .. string.upper(string.sub(method, 1, 1)) .. string.sub(method, 2)
-    if parent[altMethod] then return parent[altMethod](parent, args) end
-end
-
 -- ===== MAIN TAB =====
-SafeCreate(MainTab, "Section", {Title = "الحركة"})
-SafeCreate(MainTab, "Toggle", {Text = "السرعة", Default = cfg.speedOn, Callback = function(v) cfg.speedOn = v; if v then togSpeed(true) else togSpeed(false) end end})
-SafeCreate(MainTab, "Slider", {Text = "مضاعف السرعة", Min = 1, Max = 5, Default = cfg.speedMultiplier, Callback = function(v) cfg.speedMultiplier = v end})
-SafeCreate(MainTab, "Toggle", {Text = "القفز العالي", Default = cfg.jumpOn, Callback = function(v) cfg.jumpOn = v; togJump(v) end})
-SafeCreate(MainTab, "Toggle", {Text = "المغناطيس", Default = cfg.magnetOn, Callback = function(v) cfg.magnetOn = v; if v then togMagnet(true) else togMagnet(false) end end})
-SafeCreate(MainTab, "Toggle", {Text = "طيران اللاعب", Default = cfg.flyOn, Callback = function(v) cfg.flyOn = v; togFly(v) end})
-SafeCreate(MainTab, "Toggle", {Text = "تحديد المسافة (Noclip)", Default = cfg.noclipOn, Callback = function(v) cfg.noclipOn = v; if v then startUnderground() else stopUnderground(true) end end})
-SafeCreate(MainTab, "Slider", {Text = "عمق المسافة", Min = 0, Max = 100, Default = depth, Callback = function(v) setDepth(v) end})
+MainTab:AddLabel("⚡ الحركة")
+MainTab:AddToggle({ Title = "السرعة", Default = cfg.speedOn, Callback = function(v) cfg.speedOn = v; if v then togSpeed(true) else togSpeed(false) end end })
+MainTab:AddSlider({ Title = "مضاعف السرعة", Min = 1, Max = 5, Default = cfg.speedMultiplier, Increment = 0.1, Callback = function(v) cfg.speedMultiplier = v end })
+MainTab:AddToggle({ Title = "القفز العالي", Default = cfg.jumpOn, Callback = function(v) cfg.jumpOn = v; togJump(v) end })
+MainTab:AddToggle({ Title = "المغناطيس", Default = cfg.magnetOn, Callback = function(v) cfg.magnetOn = v; if v then togMagnet(true) else togMagnet(false) end end })
+MainTab:AddToggle({ Title = "طيران اللاعب", Default = cfg.flyOn, Callback = function(v) cfg.flyOn = v; togFly(v) end })
+MainTab:AddToggle({ Title = "تحديد المسافة (Noclip)", Default = cfg.noclipOn, Callback = function(v) cfg.noclipOn = v; if v then startUnderground() else stopUnderground(true) end end })
+MainTab:AddSlider({ Title = "عمق المسافة", Min = 0, Max = 100, Default = depth, Increment = 1, Callback = function(v) setDepth(v) end })
 
-SafeCreate(MainTab, "Section", {Title = "القتال والأيم بوت"})
-SafeCreate(MainTab, "Toggle", {Text = "Aimbot", Default = cfg.aimOn, Callback = function(v) cfg.aimOn = v; if v then startAim() else stopAim() end end})
-SafeCreate(MainTab, "Slider", {Text = "حجم الدائرة (FOV)", Min = 100, Max = 600, Default = cfg.aimFov, Callback = function(v) cfg.aimFov = v; if circleFrame then circleFrame.Size = UDim2.fromOffset(v, v) end end})
-SafeCreate(MainTab, "Slider", {Text = "نعومة التصويب", Min = 0.1, Max = 1, Default = cfg.aimSmooth, Callback = function(v) cfg.aimSmooth = v end})
-SafeCreate(MainTab, "Toggle", {Text = "Kill Aura", Default = cfg.killAuraOn, Callback = function(v) cfg.killAuraOn = v; if v then startCombat() else stopCombat() end end})
-SafeCreate(MainTab, "Slider", {Text = "مدى Kill Aura", Min = 5, Max = 50, Default = cfg.killRange, Callback = function(v) cfg.killRange = v end})
-SafeCreate(MainTab, "Toggle", {Text = "ضرب تلقائي", Default = cfg.autoAttackOn, Callback = function(v) cfg.autoAttackOn = v; if v then startCombat() else stopCombat() end end})
-SafeCreate(MainTab, "Slider", {Text = "تأخير الضرب", Min = 0.1, Max = 2, Default = cfg.killDelay, Callback = function(v) cfg.killDelay = v end})
+MainTab:AddLabel("⚔️ القتال والأيم بوت")
+MainTab:AddToggle({ Title = "Aimbot", Default = cfg.aimOn, Callback = function(v) cfg.aimOn = v; if v then startAim() else stopAim() end end })
+MainTab:AddSlider({ Title = "حجم الدائرة (FOV)", Min = 100, Max = 600, Default = cfg.aimFov, Increment = 10, Callback = function(v) cfg.aimFov = v; if circleFrame then circleFrame.Size = UDim2.fromOffset(v, v) end end })
+MainTab:AddSlider({ Title = "نعومة التصويب", Min = 0.1, Max = 1, Default = cfg.aimSmooth, Increment = 0.1, Callback = function(v) cfg.aimSmooth = v end })
+MainTab:AddToggle({ Title = "Kill Aura", Default = cfg.killAuraOn, Callback = function(v) cfg.killAuraOn = v; if v then startCombat() else stopCombat() end end })
+MainTab:AddSlider({ Title = "مدى Kill Aura", Min = 5, Max = 50, Default = cfg.killRange, Increment = 1, Callback = function(v) cfg.killRange = v end })
+MainTab:AddToggle({ Title = "ضرب تلقائي", Default = cfg.autoAttackOn, Callback = function(v) cfg.autoAttackOn = v; if v then startCombat() else stopCombat() end end })
+MainTab:AddSlider({ Title = "تأخير الضرب", Min = 0.1, Max = 2, Default = cfg.killDelay, Increment = 0.1, Callback = function(v) cfg.killDelay = v end })
 
 -- ===== DISPLAY TAB =====
-SafeCreate(DisplayTab, "Section", {Title = "ESP"})
-SafeCreate(DisplayTab, "Toggle", {Text = "إظهار اللاعبين", Default = cfg.espPlayers, Callback = function(v) cfg.espPlayers = v; refreshESP() end})
-SafeCreate(DisplayTab, "Toggle", {Text = "الأسماء", Default = cfg.espNames, Callback = function(v) cfg.espNames = v; refreshESP() end})
-SafeCreate(DisplayTab, "Toggle", {Text = "المسافة", Default = cfg.espDistance, Callback = function(v) cfg.espDistance = v; refreshESP() end})
-SafeCreate(DisplayTab, "Toggle", {Text = "الصحة", Default = cfg.espHealth, Callback = function(v) cfg.espHealth = v; refreshESP() end})
+DisplayTab:AddLabel("👁️ ESP")
+DisplayTab:AddToggle({ Title = "إظهار اللاعبين", Default = cfg.espPlayers, Callback = function(v) cfg.espPlayers = v; refreshESP() end })
+DisplayTab:AddToggle({ Title = "الأسماء", Default = cfg.espNames, Callback = function(v) cfg.espNames = v; refreshESP() end })
+DisplayTab:AddToggle({ Title = "المسافة", Default = cfg.espDistance, Callback = function(v) cfg.espDistance = v; refreshESP() end })
+DisplayTab:AddToggle({ Title = "الصحة", Default = cfg.espHealth, Callback = function(v) cfg.espHealth = v; refreshESP() end })
 
 -- ===== CARS TAB =====
-SafeCreate(CarsTab, "Section", {Title = "السيارات"})
-SafeCreate(CarsTab, "Toggle", {Text = "طيران السيارة", Default = cfg.carFlyOn, Callback = function(v) cfg.carFlyOn = v; if v then startCar() else stopCar() end end})
-SafeCreate(CarsTab, "Slider", {Text = "ارتفاع الطيران", Min = -50, Max = 100, Default = cfg.flyH, Callback = function(v) cfg.flyH = v end})
-SafeCreate(CarsTab, "Toggle", {Text = "Noclip السيارة", Default = cfg.carNoclip, Callback = function(v) cfg.carNoclip = v; if v then startCar() else stopCar() end end})
-SafeCreate(CarsTab, "Slider", {Text = "سرعة السيارة", Min = 20, Max = 200, Default = cfg.carSpeed, Callback = function(v) cfg.carSpeed = v end})
+CarsTab:AddLabel("🚗 السيارات")
+CarsTab:AddToggle({ Title = "طيران السيارة", Default = cfg.carFlyOn, Callback = function(v) cfg.carFlyOn = v; if v then startCar() else stopCar() end end })
+CarsTab:AddSlider({ Title = "ارتفاع الطيران", Min = -50, Max = 100, Default = cfg.flyH, Increment = 1, Callback = function(v) cfg.flyH = v end })
+CarsTab:AddToggle({ Title = "Noclip السيارة", Default = cfg.carNoclip, Callback = function(v) cfg.carNoclip = v; if v then startCar() else stopCar() end end })
+CarsTab:AddSlider({ Title = "سرعة السيارة", Min = 20, Max = 200, Default = cfg.carSpeed, Increment = 5, Callback = function(v) cfg.carSpeed = v end })
 
 -- ===== SETTINGS TAB =====
-SafeCreate(SettingsTab, "Section", {Title = "الإعدادات"})
-SafeCreate(SettingsTab, "Toggle", {Text = "تخطي الصناديق", Default = cfg.skipBox, Callback = function(v) cfg.skipBox = v; if v then startSkip() else stopSkip() end end})
-SafeCreate(SettingsTab, "Toggle", {Text = "Anti-AFK", Default = cfg.antiAFK, Callback = function(v) cfg.antiAFK = v end})
-SafeCreate(SettingsTab, "Button", {Text = "حفظ الإعدادات", Callback = function() pcall(function() writefile(CFG_FILE, Http:JSONEncode(cfg)) end) end})
-SafeCreate(SettingsTab, "Button", {Text = "إعادة دخول السيرفر", Callback = function() pcall(function() if #Players:GetPlayers() <= 1 then LP:Kick("Rejoining..."); task.wait(); Teleport:Teleport(game.PlaceId, LP) else Teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP) end end) end})
+SettingsTab:AddLabel("⚙️ الإعدادات")
+SettingsTab:AddToggle({ Title = "تخطي الصناديق", Default = cfg.skipBox, Callback = function(v) cfg.skipBox = v; if v then startSkip() else stopSkip() end end })
+SettingsTab:AddToggle({ Title = "Anti-AFK", Default = cfg.antiAFK, Callback = function(v) cfg.antiAFK = v end })
+SettingsTab:AddButton({ Title = "حفظ الإعدادات", Description = "حفظ جميع الإعدادات في ملف", Callback = function() pcall(function() writefile(CFG_FILE, Http:JSONEncode(cfg)) end) end })
+SettingsTab:AddButton({ Title = "إعادة دخول السيرفر", Description = "مغادرة والدخول مرة أخرى", Callback = function() pcall(function() if #Players:GetPlayers() <= 1 then LP:Kick("Rejoining..."); task.wait(); Teleport:Teleport(game.PlaceId, LP) else Teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP) end end) end })
 
 -- ===== AUTO-START =====
 task.wait(1)
